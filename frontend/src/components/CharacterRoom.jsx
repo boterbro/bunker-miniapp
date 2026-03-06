@@ -52,7 +52,13 @@ function getTimeOfDaySlot() {
   return 3
 }
 
-const POSITIONS = [
+/** Персонаж спит: после 21:00 до 6:00 — не показываем, кровать с текстом «кто-то спит» */
+function getIsSleeping() {
+  const h = new Date().getHours()
+  return h >= 21 || h < 6
+}
+
+const DEFAULT_POSITIONS = [
   { x: 26, y: 158, scale: 0.85 },
   { x: 152, y: 162, scale: 1 },
   { x: 242, y: 160, scale: 0.95 },
@@ -98,7 +104,8 @@ export default function CharacterRoom({
   }, [])
   useEffect(() => setBgFailed(false), [backgroundTexture])
   useEffect(() => setSkinFailed(false), [characterSkin])
-  const pos = POSITIONS[slot]
+  const isSleeping = getIsSleeping()
+  const pos = (layout.character && layout.character[slot]) ? layout.character[slot] : DEFAULT_POSITIONS[slot]
   const base = textureBase || ''
   const effectiveBg = backgroundTexture || DEFAULT_BACKGROUND_URL
   const effectiveSkin = characterSkin || DEFAULT_CHARACTER_URL
@@ -189,9 +196,9 @@ export default function CharacterRoom({
           </>
         )}
 
-        {/* Кровать */}
+        {/* Кровать: днём bed.png, с 21:00 до 6:00 — bed_sleeping.png; позиция и размер всегда одни — layout.bed */}
         <RoomImage
-          href={url('bed.png')}
+          href={url(isSleeping ? 'bed_sleeping.png' : 'bed.png')}
           x={b.x}
           y={b.y}
           width={b.width}
@@ -269,20 +276,6 @@ export default function CharacterRoom({
                 <rect x="0" y="4" width={fl.width} height={fl.height - 2} rx="0.5" fill="#252520" />
                 <ellipse cx={fl.width - 2} cy={fl.height / 2} rx="6" ry="3" fill="#f4e8c0" opacity="0.95" />
               </g>
-            }
-          />
-        )}
-
-        {/* Ремкомплект на столе */}
-        {hasToolkit && (
-          <RoomImage
-            href={url('toolkit.png')}
-            x={tk.x}
-            y={tk.y}
-            width={tk.width}
-            height={tk.height}
-            fallback={
-              <rect x={tk.x} y={tk.y} width={tk.width} height={tk.height} rx="0.5" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
             }
           />
         )}
@@ -378,8 +371,8 @@ export default function CharacterRoom({
           />
         )}
 
-        {/* Персонаж: скин (текстура) или SVG по времени суток; для скинов за звёзды */}
-        {useCharacterSkin ? (
+        {/* Персонаж: с 6:00 до 21:00 показываем (character_standart или скин); с 21:00 до 6:00 спит — не показываем */}
+        {!isSleeping && (useCharacterSkin ? (
           <image
             href={effectiveSkin}
             x={pos.x - (CHARACTER_SIZE.w * pos.scale) / 2}
@@ -398,6 +391,20 @@ export default function CharacterRoom({
             {slot === 2 && null}
             {slot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
           </g>
+        ))}
+
+        {/* Ящик с инструментами — на переднем слое (после персонажа) */}
+        {hasToolkit && (
+          <RoomImage
+            href={url('toolkit.png')}
+            x={tk.x}
+            y={tk.y}
+            width={tk.width}
+            height={tk.height}
+            fallback={
+              <rect x={tk.x} y={tk.y} width={tk.width} height={tk.height} rx="0.5" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
+            }
+          />
         )}
 
         {/* Координатная сетка поверх всего (viewBox 0 0 360 200) */}

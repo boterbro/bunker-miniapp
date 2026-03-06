@@ -8,6 +8,7 @@ const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
 const SIMPLE_KEYS = ['bed', 'panel', 'gasmask', 'table', 'flashlight', 'toolkit', 'mousetrap', 'cabinet', 'firstaid']
 const SLOT_KEYS = ['can', 'bottle']
 const SLOT_COUNT = 4
+const CHARACTER_SLOT_NAMES = ['ночь', 'утро', 'день', 'вечер']
 
 /** Базовые размеры для сохранения соотношения сторон при масштабе (width × height) */
 const BASE_SIZES = {
@@ -83,6 +84,15 @@ export default function RoomEditor() {
       ...prev,
       [key]: prev[key].map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     }))
+  }, [])
+
+  const updateCharacter = useCallback((slotIndex, field, value) => {
+    setLayout((prev) => {
+      const char = Array.isArray(prev.character) ? [...prev.character] : [...DEFAULT_LAYOUT.character]
+      while (char.length <= slotIndex) char.push({ x: 100, y: 160, scale: 1 })
+      char[slotIndex] = { ...char[slotIndex], [field]: value }
+      return { ...prev, character: char }
+    })
   }, [])
 
   const getScale = useCallback((key, item) => {
@@ -163,11 +173,15 @@ export default function RoomEditor() {
   }, [dragging, handlePointerMove, handlePointerUp])
 
   const exportToClipboard = useCallback(() => {
+    const toExport = {
+      ...layout,
+      character: Array.isArray(layout.character) ? layout.character : (DEFAULT_LAYOUT.character || []),
+    }
     const validJs = `/**
  * Расстановка объектов в комнате (viewBox 0 0 360 200).
  * Вставь в src/config/roomLayout.js (замени export default { ... }).
  */
-export default ${JSON.stringify(layout, null, 2)}
+export default ${JSON.stringify(toExport, null, 2)}
 `
     navigator.clipboard.writeText(validJs).then(() => {
       setCopied(true)
@@ -250,6 +264,24 @@ export default ${JSON.stringify(layout, null, 2)}
         <p className="room-editor-hint">
           Перетаскивай объекты пальцем по превью. Позиция (x, y) и масштаб — в полях ниже. Соотношение сторон сохраняется.
         </p>
+
+        <p className="room-editor-hint room-editor-section-label">Персонаж (позиции по времени суток)</p>
+        {CHARACTER_SLOT_NAMES.map((name, index) => {
+          const ch = layout.character?.[index] ?? DEFAULT_LAYOUT.character?.[index] ?? { x: 100, y: 160, scale: 1 }
+          return (
+            <div key={`char-${index}`} className="room-editor-row">
+              <span className="room-editor-label">{name}</span>
+                  <NumInput value={ch.x} onChange={(v) => updateCharacter(index, 'x', v)} title="x" />
+                  <NumInput value={ch.y} onChange={(v) => updateCharacter(index, 'y', v)} title="y" />
+              <NumInput
+                value={ch.scale}
+                onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) updateCharacter(index, 'scale', n) }}
+                step={0.1}
+                title="масштаб"
+              />
+            </div>
+          )
+        })}
 
         {SIMPLE_KEYS.map((key) => (
           <div key={key} className="room-editor-row">

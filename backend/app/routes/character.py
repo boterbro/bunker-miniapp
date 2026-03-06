@@ -101,7 +101,9 @@ def _try_apply_night_phase(user_id: int) -> None:
         cons = event.get("consequences", {})
         suffix = _format_consequences(cons)
         if result == "prevented":
-            msg = f"{event.get('name', 'Событие')}: (избежано)"
+            required = event.get("required_item")
+            item_part = f", израсходован: {required}" if required else ""
+            msg = f"{event.get('name', 'Событие')}: (избежано{item_part})"
         else:
             msg = f"{event.get('name', 'Событие')}: {event.get('description', '')} {suffix}".strip()
         db.add_character_history(user_id, "event", msg)
@@ -342,7 +344,9 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         }
     event_name = event.get("name", "Событие")
     if result == "prevented":
-        msg = f"{event_name}: {text} (избежано)"
+        required = event.get("required_item")
+        item_part = f", израсходован: {required}" if required else ""
+        msg = f"{event_name}: {text} (избежано{item_part})"
     else:
         cons = event.get("consequences", {})
         suffix = _format_consequences(cons)

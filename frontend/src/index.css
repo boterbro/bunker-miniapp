@@ -1579,6 +1579,12 @@ input, select {
   font-size: 13px;
   color: var(--text-muted);
 }
+.room-editor-section-label {
+  margin-top: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.room-editor-section-label:first-of-type { margin-top: 0; }
 .room-editor-row {
   display: flex;
   flex-wrap: wrap;
