@@ -39,7 +39,9 @@ export default function Character() {
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
+  const [historyShowLoadingLabel, setHistoryShowLoadingLabel] = useState(false)
   const historyScrollRef = useRef(null)
+  const historyLoadingDelayRef = useRef(null)
   useEffect(() => {
     load()
   }, [])
@@ -100,10 +102,23 @@ export default function Character() {
   useEffect(() => {
     if (!showHistory) return
     setHistoryLoading(true)
+    setHistoryShowLoadingLabel(false)
+    if (historyLoadingDelayRef.current) clearTimeout(historyLoadingDelayRef.current)
+    historyLoadingDelayRef.current = setTimeout(() => setHistoryShowLoadingLabel(true), 400)
     getCharacterHistory()
       .then((res) => setHistoryItems(res.items || []))
       .catch(() => setHistoryItems([]))
-      .finally(() => setHistoryLoading(false))
+      .finally(() => {
+        setHistoryLoading(false)
+        setHistoryShowLoadingLabel(false)
+        if (historyLoadingDelayRef.current) {
+          clearTimeout(historyLoadingDelayRef.current)
+          historyLoadingDelayRef.current = null
+        }
+      })
+    return () => {
+      if (historyLoadingDelayRef.current) clearTimeout(historyLoadingDelayRef.current)
+    }
   }, [showHistory])
 
   useEffect(() => {
@@ -229,8 +244,10 @@ export default function Character() {
             <button type="button" className="character-history-close" onClick={() => setShowHistory(false)} aria-label="Закрыть">✕</button>
           </header>
           <div className="character-history-scroll" ref={historyScrollRef}>
-            {historyLoading ? (
+            {historyShowLoadingLabel ? (
               <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
+            ) : historyLoading && historyItems.length === 0 ? (
+              <p className="text-muted" style={{ padding: 16 }}>&nbsp;</p>
             ) : historyItems.length === 0 ? (
               <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
             ) : (
