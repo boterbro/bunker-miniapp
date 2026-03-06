@@ -128,6 +128,15 @@ export default function Settings() {
           </div>
         </Link>
       </div>
+
+      <div className="card">
+        <Link to="/settings/room-editor" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>Редактор комнаты</span>
+            <span style={{ color: 'var(--text-muted)' }}>расстановка и масштаб объектов</span>
+          </div>
+        </Link>
+      </div>
     </>
   )
 }

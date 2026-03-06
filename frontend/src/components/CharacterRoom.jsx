@@ -8,6 +8,7 @@
  * background_standart.png (фон по умолчанию), character_standart.png (персонаж по умолчанию).
  */
 import { useMemo, useState, useEffect } from 'react'
+import roomLayout from '../config/roomLayout'
 
 /** Имена файлов текстур без расширения — должны лежать в public/room/ как имя.png */
 const ROOM_TEXTURE_NAMES = [
@@ -77,16 +78,16 @@ function RoomImage({ href, x, y, width, height, fallback }) {
 
 const CHARACTER_SIZE = { w: 24, h: 32 }
 
-/** Включить координатную сетку поверх сцены (для настройки масштаба и позиций) */
-const SHOW_COORD_GRID = true
-
 export default function CharacterRoom({
   inventory = [],
   textureBase = '',
   backgroundTexture = '',
   characterSkin = '',
+  layout: layoutProp,
+  showCoordGrid = false,
   className = '',
 }) {
+  const layout = layoutProp || roomLayout
   const inv = useMemo(() => getInventoryMap(inventory), [inventory])
   const [slot, setSlot] = useState(() => getTimeOfDaySlot())
   const [bgFailed, setBgFailed] = useState(false)
@@ -103,6 +104,17 @@ export default function CharacterRoom({
   const effectiveSkin = characterSkin || DEFAULT_CHARACTER_URL
   const useBgTexture = effectiveBg && !bgFailed
   const useCharacterSkin = effectiveSkin && !skinFailed
+  const b = layout.bed
+  const p = layout.panel
+  const g = layout.gasmask
+  const t = layout.table
+  const fl = layout.flashlight
+  const tk = layout.toolkit
+  const mt = layout.mousetrap
+  const c = layout.cabinet
+  const fa = layout.firstaid
+  const can = layout.can
+  const bottle = layout.bottle
 
   const soup = Math.min(inv['суп'] || 0, 6)
   const water = Math.min(inv['вода'] || 0, 8)
@@ -167,70 +179,69 @@ export default function CharacterRoom({
           </>
         )}
 
-        {/* Кровать — текстура: увеличена в 3× (55×50 → 165×150), соотношение сторон сохранено */}
+        {/* Кровать */}
         <RoomImage
           href={url('bed.png')}
-          x={6}
-          y={50}
-          width={165}
-          height={150}
+          x={b.x}
+          y={b.y}
+          width={b.width}
+          height={b.height}
           fallback={
             <g>
-              <rect x="6" y="50" width="165" height="150" rx="2" fill="#3a3530" stroke="#4a4540" strokeWidth="0.8" />
-              <rect x="10" y="54" width="157" height="142" fill="#5a4d3a" />
-              <line x1="20" y1="198" x2="20" y2="200" stroke="#454540" strokeWidth="2" />
-              <line x1="156" y1="198" x2="156" y2="200" stroke="#454540" strokeWidth="2" />
+              <rect x={b.x} y={b.y} width={b.width} height={b.height} rx="2" fill="#3a3530" stroke="#4a4540" strokeWidth="0.8" />
+              <rect x={b.x + 4} y={b.y + 4} width={b.width - 8} height={b.height - 8} fill="#5a4d3a" />
+              <line x1={b.x + 14} y1={b.y + b.height - 2} x2={b.x + 14} y2={200} stroke="#454540" strokeWidth="2" />
+              <line x1={b.x + b.width - 9} y1={b.y + b.height - 2} x2={b.x + b.width - 9} y2={200} stroke="#454540" strokeWidth="2" />
             </g>
           }
         />
 
-        {/* Щиток — текстура */}
+        {/* Щиток */}
         <RoomImage
           href={url('panel.png')}
-          x={118}
-          y={48}
-          width={48}
-          height={58}
+          x={p.x}
+          y={p.y}
+          width={p.width}
+          height={p.height}
           fallback={
             <g>
-              <rect x="118" y="48" width="48" height="58" fill="#353530" stroke="#454540" strokeWidth="0.8" />
-              <rect x="120" y="50" width="44" height="54" fill="#2a2825" />
+              <rect x={p.x} y={p.y} width={p.width} height={p.height} fill="#353530" stroke="#454540" strokeWidth="0.8" />
+              <rect x={p.x + 2} y={p.y + 2} width={p.width - 4} height={p.height - 4} fill="#2a2825" />
             </g>
           }
         />
 
-        {/* Противогаз — текстура, почти на уровне персонажа */}
+        {/* Противогаз */}
         {hasGasmask && (
           <RoomImage
             href={url('gasmask.png')}
-            x={88}
-            y={154}
-            width={24}
-            height={24}
+            x={g.x}
+            y={g.y}
+            width={g.width}
+            height={g.height}
             fallback={
-              <g transform="translate(88, 154)">
-                <ellipse cx="12" cy="12" rx="12" ry="9" fill="#3a3835" stroke="#4a4845" strokeWidth="0.8" />
-                <ellipse cx="12" cy="13" rx="7" ry="4" fill="#252320" />
+              <g transform={`translate(${g.x}, ${g.y})`}>
+                <ellipse cx={g.width / 2} cy={g.height / 2} rx={g.width / 2} ry={g.height * 0.4} fill="#3a3835" stroke="#4a4845" strokeWidth="0.8" />
+                <ellipse cx={g.width / 2} cy={g.height / 2 + 1} rx={g.width * 0.3} ry={g.height * 0.17} fill="#252320" />
               </g>
             }
           />
         )}
 
-        {/* Стол — текстура */}
+        {/* Стол */}
         <RoomImage
           href={url('table.png')}
-          x={128}
-          y={152}
-          width={72}
-          height={24}
+          x={t.x}
+          y={t.y}
+          width={t.width}
+          height={t.height}
           fallback={
             <g>
-              {/* Ножки сзади стола */}
-              <line x1="130" y1="174" x2="130" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="154" y1="174" x2="154" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="178" y1="174" x2="178" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="202" y1="174" x2="202" y2="188" stroke="#353028" strokeWidth="2" />
-              <rect x="128" y="152" width="72" height="24" rx="0.5" fill="#4a4035" stroke="#5a5045" strokeWidth="0.5" />
+              <line x1={t.x + 2} y1={t.y + t.height} x2={t.x + 2} y2={200} stroke="#353028" strokeWidth="2" />
+              <line x1={t.x + t.width / 3} y1={t.y + t.height} x2={t.x + t.width / 3} y2={200} stroke="#353028" strokeWidth="2" />
+              <line x1={t.x + (2 * t.width) / 3} y1={t.y + t.height} x2={t.x + (2 * t.width) / 3} y2={200} stroke="#353028" strokeWidth="2" />
+              <line x1={t.x + t.width - 2} y1={t.y + t.height} x2={t.x + t.width - 2} y2={200} stroke="#353028" strokeWidth="2" />
+              <rect x={t.x} y={t.y} width={t.width} height={t.height} rx="0.5" fill="#4a4035" stroke="#5a5045" strokeWidth="0.5" />
             </g>
           }
         />
@@ -239,14 +250,14 @@ export default function CharacterRoom({
         {hasFlashlight && (
           <RoomImage
             href={url('flashlight.png')}
-            x={142}
-            y={156}
-            width={28}
-            height={12}
+            x={fl.x}
+            y={fl.y}
+            width={fl.width}
+            height={fl.height}
             fallback={
-              <g transform="translate(142, 156)">
-                <rect x="0" y="4" width="28" height="10" rx="0.5" fill="#252520" />
-                <ellipse cx="26" cy="9" rx="6" ry="3" fill="#f4e8c0" opacity="0.95" />
+              <g transform={`translate(${fl.x}, ${fl.y})`}>
+                <rect x="0" y="4" width={fl.width} height={fl.height - 2} rx="0.5" fill="#252520" />
+                <ellipse cx={fl.width - 2} cy={fl.height / 2} rx="6" ry="3" fill="#f4e8c0" opacity="0.95" />
               </g>
             }
           />
@@ -256,102 +267,101 @@ export default function CharacterRoom({
         {hasToolkit && (
           <RoomImage
             href={url('toolkit.png')}
-            x={188}
-            y={158}
-            width={22}
-            height={12}
+            x={tk.x}
+            y={tk.y}
+            width={tk.width}
+            height={tk.height}
             fallback={
-              <rect x="188" y="158" width="22" height="12" rx="0.5" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
+              <rect x={tk.x} y={tk.y} width={tk.width} height={tk.height} rx="0.5" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
             }
           />
         )}
 
-        {/* Мышеловка — ниже и правее стола */}
+        {/* Мышеловка */}
         {hasTrap && (
           <RoomImage
             href={url('mousetrap.png')}
-            x={218}
-            y={172}
-            width={16}
-            height={10}
+            x={mt.x}
+            y={mt.y}
+            width={mt.width}
+            height={mt.height}
             fallback={
-              <rect x="218" y="172" width="16" height="10" rx="0.5" fill="#3d3828" stroke="#4a4535" strokeWidth="0.5" />
+              <rect x={mt.x} y={mt.y} width={mt.width} height={mt.height} rx="0.5" fill="#3d3828" stroke="#4a4535" strokeWidth="0.5" />
             }
           />
         )}
 
-        {/* Стеллаж — одна текстура целиком */}
+        {/* Стеллаж */}
         <RoomImage
           href={url('cabinet.png')}
-          x={228}
-          y={44}
-          width={92}
-          height={108}
+          x={c.x}
+          y={c.y}
+          width={c.width}
+          height={c.height}
           fallback={
             <g>
-              <rect x="228" y="44" width="92" height="108" fill="#2a2218" stroke="#3a3228" strokeWidth="0.8" />
-              <line x1="228" y1="68" x2="320" y2="68" stroke="#3a3228" strokeWidth="0.8" />
-              <line x1="228" y1="92" x2="320" y2="92" stroke="#3a3228" strokeWidth="0.8" />
-              <line x1="228" y1="116" x2="320" y2="116" stroke="#3a3228" strokeWidth="0.8" />
+              <rect x={c.x} y={c.y} width={c.width} height={c.height} fill="#2a2218" stroke="#3a3228" strokeWidth="0.8" />
+              <line x1={c.x} y1={c.y + 24} x2={c.x + c.width} y2={c.y + 24} stroke="#3a3228" strokeWidth="0.8" />
+              <line x1={c.x} y1={c.y + 48} x2={c.x + c.width} y2={c.y + 48} stroke="#3a3228" strokeWidth="0.8" />
+              <line x1={c.x} y1={c.y + 72} x2={c.x + c.width} y2={c.y + 72} stroke="#3a3228" strokeWidth="0.8" />
             </g>
           }
         />
 
-        {/* Банки на полке (повтор текстуры can.png) */}
+        {/* Банки на полке */}
         {soup > 0 &&
-          [...Array(soup)].map((_, i) => (
-            <RoomImage
-              key={`can-${i}`}
-              href={url('can.png')}
-              x={236 + (i % 3) * 12}
-              y={50 + Math.floor(i / 3) * 16}
-              width={10}
-              height={12}
-              fallback={
-                <rect
-                  x={236 + (i % 3) * 12}
-                  y={50 + Math.floor(i / 3) * 16}
-                  width="10"
-                  height="12"
-                  rx="0.5"
-                  fill="#a52a2a"
-                  stroke="#5a3010"
-                  strokeWidth="0.4"
-                />
-              }
-            />
-          ))}
+          [...Array(soup)].map((_, i) => {
+            const cx = can.xStart + (i % can.cols) * can.stepX
+            const cy = can.yStart + Math.floor(i / can.cols) * can.stepY
+            return (
+              <RoomImage
+                key={`can-${i}`}
+                href={url('can.png')}
+                x={cx}
+                y={cy}
+                width={can.width}
+                height={can.height}
+                fallback={
+                  <rect x={cx} y={cy} width={can.width} height={can.height} rx="0.5" fill="#a52a2a" stroke="#5a3010" strokeWidth="0.4" />
+                }
+              />
+            )
+          })}
 
         {/* Бутылки на полке */}
         {water > 0 &&
-          [...Array(water)].map((_, i) => (
-            <RoomImage
-              key={`bottle-${i}`}
-              href={url('bottle.png')}
-              x={236 + (i % 4) * 10}
-              y={76 + Math.floor(i / 4) * 18}
-              width={6}
-              height={16}
-              fallback={
-                <g transform={`translate(${236 + (i % 4) * 10}, ${76 + Math.floor(i / 4) * 18})`}>
-                  <rect x="0" y="4" width="6" height="12" fill="#3a5268" />
-                  <rect x="0" y="0" width="6" height="4" fill="#5a7a94" />
-                </g>
-              }
-            />
-          ))}
+          [...Array(water)].map((_, i) => {
+            const bx = bottle.xStart + (i % bottle.cols) * bottle.stepX
+            const by = bottle.yStart + Math.floor(i / bottle.cols) * bottle.stepY
+            return (
+              <RoomImage
+                key={`bottle-${i}`}
+                href={url('bottle.png')}
+                x={bx}
+                y={by}
+                width={bottle.width}
+                height={bottle.height}
+                fallback={
+                  <g transform={`translate(${bx}, ${by})`}>
+                    <rect x="0" y="4" width={bottle.width} height={bottle.height - 4} fill="#3a5268" />
+                    <rect x="0" y="0" width={bottle.width} height="4" fill="#5a7a94" />
+                  </g>
+                }
+              />
+            )
+          })}
 
-        {/* Аптечка на полке (низ на линии полки) */}
+        {/* Аптечка на полке */}
         {hasMedkit && (
           <RoomImage
             href={url('firstaid.png')}
-            x={298}
-            y={72}
-            width={16}
-            height={20}
+            x={fa.x}
+            y={fa.y}
+            width={fa.width}
+            height={fa.height}
             fallback={
-              <g transform="translate(298, 72)">
-                <rect x="0" y="0" width="16" height="20" rx="0.5" fill="#5c3a3a" />
+              <g transform={`translate(${fa.x}, ${fa.y})`}>
+                <rect x="0" y="0" width={fa.width} height={fa.height} rx="0.5" fill="#5c3a3a" />
                 <rect x="5" y="6" width="6" height="10" fill="#2d5a2d" />
                 <line x1="8" y1="8" x2="8" y2="14" stroke="#3a7040" strokeWidth="0.6" />
                 <line x1="6" y1="11" x2="10" y2="11" stroke="#3a7040" strokeWidth="0.6" />
@@ -383,7 +393,7 @@ export default function CharacterRoom({
         )}
 
         {/* Координатная сетка поверх всего (viewBox 0 0 360 200) */}
-        {SHOW_COORD_GRID && (
+        {showCoordGrid && (
           <g className="character-room-grid" aria-hidden>
             {/* Вертикальные линии (шаг 30) */}
             {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360].map((x) => (

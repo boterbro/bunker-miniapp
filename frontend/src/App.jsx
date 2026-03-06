@@ -7,6 +7,7 @@ import Settings from './pages/Settings'
 import Analytics from './pages/Analytics'
 import Character from './pages/Character'
 import Overdue from './pages/Overdue'
+import RoomEditor from './pages/RoomEditor'
 
 export default function App() {
   useEffect(() => {
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/character" element={<Character />} />
           <Route path="/settings/overdue" element={<Overdue />} />
+          <Route path="/settings/room-editor" element={<RoomEditor />} />
         </Routes>
 
         <nav className="bottom-nav">
