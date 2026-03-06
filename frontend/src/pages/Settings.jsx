@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { getProfile, updateProfile, getOverdueTasks } from '../lib/api'
-import { showHomeScreenHint } from '../lib/telegram'
 
 export default function Settings() {
   const [profile, setProfile] = useState(null)
@@ -120,17 +119,6 @@ export default function Settings() {
             </li>
           </ul>
         )}
-      </div>
-
-      <div className="card">
-        <h3 style={{ marginTop: 0 }}>Другое</h3>
-        <button
-          type="button"
-          onClick={showHomeScreenHint}
-          style={{ display: 'block', width: '100%', padding: 12, textAlign: 'left', background: 'transparent', color: 'inherit' }}
-        >
-          📌 Добавить ярлык на главный экран
-        </button>
       </div>
 
       <div className="card">

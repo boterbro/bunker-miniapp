@@ -12,6 +12,7 @@ export default function Analytics() {
   const [weekStats, setWeekStats] = useState({})
   const [monthStats, setMonthStats] = useState({})
   const [loading, setLoading] = useState(true)
+  const [loadedOnce, setLoadedOnce] = useState(false)
   const [selectedDay, setSelectedDay] = useState(null)
   const [dayDetail, setDayDetail] = useState(null)
 
@@ -38,6 +39,7 @@ export default function Analytics() {
       if (period === 'week') setWeekStats({})
       else setMonthStats({})
     } finally {
+      setLoadedOnce(true)
       setLoading(false)
     }
   }
@@ -121,7 +123,7 @@ export default function Analytics() {
         </div>
       )}
 
-      {loading && (
+      {loading && !loadedOnce && (
         <div className="card island">
           <div className="text-muted">Загрузка...</div>
         </div>

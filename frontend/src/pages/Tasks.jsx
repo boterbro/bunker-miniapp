@@ -117,7 +117,7 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
 }
 
 export default function Tasks() {
-  const [selectedDate, setSelectedDate] = useState(todayKey)
+  const [selectedDate, setSelectedDate] = useState(todayKey())
   const [monthOffset, setMonthOffset] = useState(0)
   const [tasks, setTasks] = useState([])
   const [stats, setStats] = useState({})
@@ -126,12 +126,12 @@ export default function Tasks() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState('')
-  const [newDeadline, setNewDeadline] = useState(selectedDate)
   const [newSubtasks, setNewSubtasks] = useState([''])
   const [addError, setAddError] = useState('')
   const [detailTask, setDetailTask] = useState(null)
   const [showMatrix, setShowMatrix] = useState(false)
   const [allTasks, setAllTasks] = useState([])
+  const [swipeDir, setSwipeDir] = useState(null)
   const calendarTouchStart = useRef(null)
 
   const selectedDateObj = new Date(selectedDate + 'T12:00:00')
@@ -204,6 +204,10 @@ export default function Tasks() {
       setAllTasks([])
     }
   }
+
+  useEffect(() => {
+    loadAllTasks()
+  }, [])
 
   useEffect(() => {
     if (showMatrix) loadAllTasks()
@@ -309,13 +313,12 @@ export default function Tasks() {
       await createTask({
         title: newTitle.trim(),
         category: newCategory.trim(),
-        deadline: newDeadline,
+        deadline: selectedDate,
         subtasks,
       })
       setShowAddModal(false)
       setNewTitle('')
       setNewCategory('')
-      setNewDeadline(selectedDate)
       setNewSubtasks([''])
       refresh()
     } catch (e) {
@@ -326,6 +329,11 @@ export default function Tasks() {
 
   const dayStats = stats[selectedDate] || { total: 0, completed: 0 }
   const progressPct = dayStats.total ? Math.round((dayStats.completed / dayStats.total) * 100) : 0
+
+  const allForCategories = [...tasks, ...monthTasks, ...allTasks]
+  const categorySuggestions = Array.from(
+    new Set(allForCategories.map((t) => t.category).filter(Boolean)),
+  ).slice(0, 8)
 
   const calendarStart = (() => {
     const d = new Date()
@@ -373,8 +381,16 @@ export default function Tasks() {
           if (calendarTouchStart.current == null || x == null) return
           const delta = calendarTouchStart.current - x
           const minSwipe = 50
-          if (delta > minSwipe) setMonthOffset((o) => o + 1)
-          else if (delta < -minSwipe) setMonthOffset((o) => o - 1)
+          if (delta > minSwipe) {
+            setSwipeDir('left')
+            setMonthOffset((o) => o + 1)
+          } else if (delta < -minSwipe) {
+            setSwipeDir('right')
+            setMonthOffset((o) => o - 1)
+          }
+          if (delta > minSwipe || delta < -minSwipe) {
+            setTimeout(() => setSwipeDir(null), 220)
+          }
           calendarTouchStart.current = null
         }}
       >
@@ -383,7 +399,7 @@ export default function Tasks() {
             {currentMonth.getFullYear()}г. {MONTHS[currentMonth.getMonth()]}
           </span>
         </div>
-        <div className="calendar-grid">
+        <div className={`calendar-grid${swipeDir ? ` calendar-swipe-${swipeDir}` : ''}`}>
           {WEEKDAYS.map((w) => (
             <div key={w} className="calendar-weekday">{w}</div>
           ))}
@@ -393,12 +409,13 @@ export default function Tasks() {
             const overdue = overdueByDate[key] || 0
             const isSelected = key === selectedDate
             const isCurrentMonth = d.getMonth() === currentMonth.getMonth()
+            const isTodayCell = key === today
             return (
               <button
                 key={key}
                 type="button"
                 onClick={() => setSelectedDate(key)}
-                className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonth ? 'calendar-day-other' : ''}`}
+                className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonth ? 'calendar-day-other' : ''} ${isTodayCell ? 'calendar-day-today' : ''}`}
               >
                 <span className="calendar-day-num">{d.getDate()}</span>
                 {s.total > 0 && <span className="calendar-day-count">{s.total}</span>}
@@ -423,9 +440,7 @@ export default function Tasks() {
       </div>
 
       <div className="card island">
-        {loading ? (
-          <div className="text-muted">Загрузка...</div>
-        ) : tasks.length === 0 ? (
+        {tasks.length === 0 ? (
           <>
             <div className="empty-icon">🦆</div>
             <div className="text-muted empty-text">На сегодня задач нет</div>
@@ -438,7 +453,7 @@ export default function Tasks() {
                 className="task-item"
                 onClick={() => setDetailTask(t)}
               >
-                <input
+              <input
                   type="checkbox"
                   className="task-checkbox"
                   checked={t.status === 'completed'}
@@ -490,15 +505,20 @@ export default function Tasks() {
                 onChange={(e) => setNewCategory(e.target.value)}
                 className="modal-input"
               />
-              <label className="modal-label">
-                Дата:{' '}
-                <input
-                  type="date"
-                  value={newDeadline}
-                  onChange={(e) => setNewDeadline(e.target.value)}
-                  className="modal-date"
-                />
-              </label>
+              {categorySuggestions.length > 0 && (
+                <div className="category-suggestions">
+                  {categorySuggestions.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      className="category-chip"
+                      onClick={() => setNewCategory(cat)}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
               <p style={{ fontSize: 13, marginBottom: 6 }}>Подпункты (необязательно):</p>
               {newSubtasks.map((val, i) => (
                 <input
