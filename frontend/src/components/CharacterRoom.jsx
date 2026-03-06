@@ -2,22 +2,36 @@
  * Комната-бункер: объекты рисуются готовыми текстурами из public/room/.
  * backgroundTexture — URL текстуры фона (стены + пол); для будущих скинов бункера (продажа за звёзды).
  * characterSkin — URL спрайта персонажа; для будущих скинов персонажа (продажа за звёзды).
+ *
+ * Ожидаемые имена файлов в public/room/ (строго в нижнем регистре, .png):
+ * bed, panel, gasmask, table, flashlight, toolkit, mousetrap, cabinet, firstaid, can, bottle,
+ * background_standart.png (фон по умолчанию), character_standart.png (персонаж по умолчанию).
  */
 import { useMemo, useState, useEffect } from 'react'
 
-const ROOM_TEXTURES = {
-  bed: '/room/bed.png',
-  panel: '/room/panel.png',
-  gasmask: '/room/gasmask.png',
-  table: '/room/table.png',
-  flashlight: '/room/flashlight.png',
-  toolkit: '/room/toolkit.png',
-  mousetrap: '/room/mousetrap.png',
-  cabinet: '/room/cabinet.png',
-  firstaid: '/room/firstaid.png',
-  can: '/room/can.png',
-  bottle: '/room/bottle.png',
-}
+/** Имена файлов текстур без расширения — должны лежать в public/room/ как имя.png */
+const ROOM_TEXTURE_NAMES = [
+  'bed',
+  'panel',
+  'gasmask',
+  'table',
+  'flashlight',
+  'toolkit',
+  'mousetrap',
+  'cabinet',
+  'firstaid',
+  'can',
+  'bottle',
+]
+
+const ROOM_BASE = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || ''
+const ROOM_TEXTURES = Object.fromEntries(
+  ROOM_TEXTURE_NAMES.map((name) => [name, `${ROOM_BASE}room/${name}.png`])
+)
+
+/** Стандартные текстуры по умолчанию (если с API не пришёл свой скин) */
+const DEFAULT_BACKGROUND_URL = `${ROOM_BASE}room/background_standart.png`
+const DEFAULT_CHARACTER_URL = `${ROOM_BASE}room/character_standart.png`
 
 function getInventoryMap(inventory) {
   const map = {}
@@ -82,8 +96,10 @@ export default function CharacterRoom({
   useEffect(() => setSkinFailed(false), [characterSkin])
   const pos = POSITIONS[slot]
   const base = textureBase || ''
-  const useBgTexture = backgroundTexture && !bgFailed
-  const useCharacterSkin = characterSkin && !skinFailed
+  const effectiveBg = backgroundTexture || DEFAULT_BACKGROUND_URL
+  const effectiveSkin = characterSkin || DEFAULT_CHARACTER_URL
+  const useBgTexture = effectiveBg && !bgFailed
+  const useCharacterSkin = effectiveSkin && !skinFailed
 
   const soup = Math.min(inv['суп'] || 0, 6)
   const water = Math.min(inv['вода'] || 0, 8)
@@ -93,7 +109,11 @@ export default function CharacterRoom({
   const hasToolkit = (inv['ремкомплект'] || 0) > 0
   const hasMedkit = (inv['аптечка'] || 0) > 0
 
-  const url = (name) => (base ? `${base.replace(/\/$/, '')}/${name}` : ROOM_TEXTURES[name] || `/room/${name}`)
+  const url = (fileName) => {
+    const name = fileName.replace(/\.png$/i, '').toLowerCase()
+    const path = `${ROOM_BASE}room/${name}.png`
+    return base ? `${base.replace(/\/$/, '')}/${name}.png` : path
+  }
 
   return (
     <div className={`character-room ${className}`}>
@@ -124,7 +144,7 @@ export default function CharacterRoom({
         {/* Фон: текстура бункера (стены + пол) или SVG-fallback */}
         {useBgTexture ? (
           <image
-            href={backgroundTexture}
+            href={effectiveBg}
             x={0}
             y={0}
             width={360}
@@ -340,7 +360,7 @@ export default function CharacterRoom({
         {/* Персонаж: скин (текстура) или SVG по времени суток; для скинов за звёзды */}
         {useCharacterSkin ? (
           <image
-            href={characterSkin}
+            href={effectiveSkin}
             x={pos.x - (CHARACTER_SIZE.w * pos.scale) / 2}
             y={pos.y - CHARACTER_SIZE.h * pos.scale}
             width={CHARACTER_SIZE.w * pos.scale}
