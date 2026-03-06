@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import CharacterRoom, { CHARACTER_SIZE } from '../components/CharacterRoom'
 import roomLayout from '../config/roomLayout'
+import { getAdminStatus } from '../lib/api'
 
 const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
 
@@ -47,6 +48,16 @@ export default function RoomEditor() {
   const [copied, setCopied] = useState(false)
   const [dragging, setDragging] = useState(null)
   const [characterSlotIndex, setCharacterSlotIndex] = useState(2)
+  const [adminAllowed, setAdminAllowed] = useState(null)
+
+  useEffect(() => {
+    getAdminStatus()
+      .then(() => setAdminAllowed(true))
+      .catch(() => {
+        setAdminAllowed(false)
+        navigate('/settings', { replace: true })
+      })
+  }, [navigate])
 
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
@@ -202,6 +213,20 @@ export default ${JSON.stringify(toExport, null, 2)}
   const resetLayout = useCallback(() => {
     setLayout(JSON.parse(JSON.stringify(DEFAULT_LAYOUT)))
   }, [])
+
+  if (adminAllowed !== true) {
+    return (
+      <div className="room-editor-page">
+        <header className="room-editor-header">
+          <Link to="/settings" className="room-editor-back">← Настройки</Link>
+          <h1 className="room-editor-title">Редактор комнаты</h1>
+        </header>
+        <div className="card" style={{ margin: 16, padding: 16 }}>
+          {adminAllowed === false ? 'Доступ только для администратора.' : 'Проверка доступа…'}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="room-editor-page">

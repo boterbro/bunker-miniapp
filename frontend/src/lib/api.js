@@ -1,6 +1,10 @@
 /**
  * API-клиент для Mini App. Все запросы отправляют initData в заголовке.
+ * Задачи и статы персонажа дублируются в локальное/облачное хранилище (TG Cloud или localStorage);
+ * при ошибке сети данные подгружаются из кэша и затем синхронизируются с сервером при следующем успешном запросе.
  */
+
+import * as storage from './storage'
 
 const RAW_API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 // Без https:// браузер считает URL относительным — запрос уходит на Vercel и даёт 404
@@ -71,38 +75,123 @@ export async function api(path, options = {}) {
   return res.json()
 }
 
+function isNetworkError(e) {
+  const msg = (e && e.message) || ''
+  return /failed to fetch|network|load failed|Сеть недоступна|Не удалось подключиться/i.test(msg) || (e && e.name === 'TypeError')
+}
+
 export function getMe() {
   return api('/me')
 }
 
-export function getTasks(params = {}) {
+/** Ключ кэша для getTasks по параметрам. */
+function tasksCacheKey(params) {
+  if (params.deadline) return `tasks_deadline_${params.deadline}`
+  if (params.date_from && params.date_to) return `tasks_range_${params.date_from}_${params.date_to}`
+  return 'tasks_all'
+}
+
+export async function getTasks(params = {}) {
   const q = new URLSearchParams(params).toString()
-  return api(`/api/tasks${q ? `?${q}` : ''}`)
+  const path = `/api/tasks${q ? `?${q}` : ''}`
+  const cacheKey = tasksCacheKey(params)
+  try {
+    const data = await api(path)
+    const toStore = { tasks: data.tasks || [], savedAt: Date.now() }
+    await storage.setItem(cacheKey, JSON.stringify(toStore))
+    if (!params.deadline && !params.date_from) await storage.setItem('tasks_all', JSON.stringify(toStore))
+    return data
+  } catch (e) {
+    if (!isNetworkError(e)) throw e
+    const raw = await storage.getItem(cacheKey)
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw)
+        return { tasks: parsed.tasks || [], fromCache: true }
+      } catch {}
+    }
+    if (params.deadline) {
+      const allRaw = await storage.getItem('tasks_all')
+      if (allRaw) {
+        try {
+          const all = JSON.parse(allRaw)
+          const tasks = (all.tasks || []).filter((t) => t.deadline === params.deadline)
+          return { tasks, fromCache: true }
+        } catch {}
+      }
+    }
+    if (params.date_from && params.date_to) {
+      const allRaw = await storage.getItem('tasks_all')
+      if (allRaw) {
+        try {
+          const all = JSON.parse(allRaw)
+          const tasks = (all.tasks || []).filter(
+            (t) => t.deadline && t.deadline >= params.date_from && t.deadline <= params.date_to
+          )
+          return { tasks, fromCache: true }
+        } catch {}
+      }
+    }
+    throw e
+  }
 }
 
-export function getTasksStats(dateFrom, dateTo) {
+export async function getTasksStats(dateFrom, dateTo) {
   const q = new URLSearchParams({ date_from: dateFrom, date_to: dateTo }).toString()
-  return api(`/api/tasks/stats?${q}`)
+  const cacheKey = `tasks_stats_${dateFrom}_${dateTo}`
+  try {
+    const data = await api(`/api/tasks/stats?${q}`)
+    await storage.setItem(cacheKey, JSON.stringify({ stats: data.stats || {}, savedAt: Date.now() }))
+    return data
+  } catch (e) {
+    if (!isNetworkError(e)) throw e
+    const raw = await storage.getItem(cacheKey)
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw)
+        return { stats: parsed.stats || {}, fromCache: true }
+      } catch {}
+    }
+    throw e
+  }
 }
 
-export function createTask(body) {
-  return api('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
+export async function createTask(body) {
+  const data = await api('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
+  await refreshTasksCache()
+  return data
 }
 
-export function updateTask(id, patch) {
-  return api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+export async function updateTask(id, patch) {
+  const data = await api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+  await refreshTasksCache()
+  return data
 }
 
-export function completeTask(id) {
-  return api(`/api/tasks/${id}/complete`, { method: 'POST' })
+export async function completeTask(id) {
+  const data = await api(`/api/tasks/${id}/complete`, { method: 'POST' })
+  await refreshTasksCache()
+  return data
 }
 
-export function deleteTask(id) {
-  return api(`/api/tasks/${id}`, { method: 'DELETE' })
+export async function deleteTask(id) {
+  const data = await api(`/api/tasks/${id}`, { method: 'DELETE' })
+  await refreshTasksCache()
+  return data
 }
 
-export function reorderTasks(taskIds) {
-  return api('/api/tasks/reorder', { method: 'POST', body: JSON.stringify({ task_ids: taskIds }) })
+export async function reorderTasks(taskIds) {
+  const data = await api('/api/tasks/reorder', { method: 'POST', body: JSON.stringify({ task_ids: taskIds }) })
+  await refreshTasksCache()
+  return data
+}
+
+/** После изменений задач обновить кэш «все задачи» на устройстве/в облаке. */
+async function refreshTasksCache() {
+  try {
+    const data = await api('/api/tasks')
+    await storage.setItem('tasks_all', JSON.stringify({ tasks: data.tasks || [], savedAt: Date.now() }))
+  } catch (_) {}
 }
 
 export function getSubtasks(taskId) {
@@ -117,12 +206,32 @@ export function patchSubtask(taskId, subtaskId, patch) {
   return api(`/api/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PATCH', body: JSON.stringify(patch) })
 }
 
-export function getProfile() {
-  return api('/api/profile')
+export async function getProfile() {
+  try {
+    const data = await api('/api/profile')
+    await storage.setItem('profile', JSON.stringify({ ...data, savedAt: Date.now() }))
+    return data
+  } catch (e) {
+    if (!isNetworkError(e)) throw e
+    const raw = await storage.getItem('profile')
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw)
+        const { savedAt, ...rest } = parsed
+        return { ...rest, fromCache: true }
+      } catch {}
+    }
+    throw e
+  }
 }
 
-export function updateProfile(patch) {
-  return api('/api/profile', { method: 'PATCH', body: JSON.stringify(patch) })
+export async function updateProfile(patch) {
+  const data = await api('/api/profile', { method: 'PATCH', body: JSON.stringify(patch) })
+  try {
+    const profile = await api('/api/profile')
+    await storage.setItem('profile', JSON.stringify({ ...profile, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
 }
 
 export function getOverdueTasks() {
@@ -138,32 +247,67 @@ export function getAnalyticsDay(day) {
   return api(`/api/analytics/day?day=${day}`)
 }
 
-export function getCharacter() {
-  return api('/api/character')
+export async function getCharacter() {
+  try {
+    const data = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...data, savedAt: Date.now() }))
+    return data
+  } catch (e) {
+    if (!isNetworkError(e)) throw e
+    const raw = await storage.getItem('character')
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw)
+        const { savedAt, ...rest } = parsed
+        return { ...rest, fromCache: true }
+      } catch {}
+    }
+    throw e
+  }
 }
 
 export function getShop() {
   return api('/api/character/shop')
 }
 
-export function buyItem(itemId) {
-  return api('/api/character/shop/buy', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+export async function buyItem(itemId) {
+  const data = await api('/api/character/shop/buy', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+  try {
+    const char = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
 }
 
-export function useItem(itemId) {
-  return api('/api/character/use', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+export async function useItem(itemId) {
+  const data = await api('/api/character/use', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+  try {
+    const char = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
 }
 
-export function triggerEvent() {
-  return api('/api/character/event', { method: 'POST' })
+export async function triggerEvent() {
+  const data = await api('/api/character/event', { method: 'POST' })
+  try {
+    const char = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
 }
 
 export function getCharacterHistory() {
   return api('/api/character/history')
 }
 
-export function regenHp() {
-  return api('/api/character/regen', { method: 'POST' })
+export async function regenHp() {
+  const data = await api('/api/character/regen', { method: 'POST' })
+  try {
+    const char = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
 }
 
 export function getAdminStatus() {

@@ -147,6 +147,7 @@ export default function Tasks() {
   const [showCoinsCelebration, setShowCoinsCelebration] = useState(false)
   const [dailyBonusAwarded, setDailyBonusAwarded] = useState(false)
   const [calendarDragX, setCalendarDragX] = useState(0)
+  const [dataFromCache, setDataFromCache] = useState(false)
   const calendarTouchStart = useRef({ x: 0, y: 0 })
   const calendarDragStarted = useRef(false)
 
@@ -171,8 +172,10 @@ export default function Tasks() {
     try {
       const res = await getTasks({ deadline: selectedDate })
       setTasks(res.tasks || [])
+      setDataFromCache(!!res.fromCache)
     } catch {
       setTasks([])
+      setDataFromCache(false)
     } finally {
       setLoading(false)
     }
@@ -659,6 +662,12 @@ export default function Tasks() {
           </div>
         </div>
       </div>
+
+      {dataFromCache && (
+        <p className="cache-hint" role="status">
+          Данные из кэша (нет связи). При появлении сети обновятся.
+        </p>
+      )}
 
       <div className="progress-island-wrap">
         <div

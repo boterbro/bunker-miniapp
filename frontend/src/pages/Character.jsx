@@ -8,12 +8,15 @@ import {
   getCharacterHistory,
   regenHp,
   getAdminStatus,
+  updateProfile,
   getAdminEventChances,
   adminResetEventCooldown,
   getAdminPlayers,
   getAdminPlayer,
   updateAdminPlayer,
 } from '../lib/api'
+import * as storage from '../lib/storage'
+import { detectDeviceTimezone } from '../lib/timezone'
 import CharacterRoom from '../components/CharacterRoom'
 
 const ITEM_EMOJI = {
@@ -75,6 +78,7 @@ export default function Character() {
   const [adminPlayerEdit, setAdminPlayerEdit] = useState({ coins: '', health: '', hunger: '', thirst: '' })
   const [adminLoading, setAdminLoading] = useState(false)
   const [adminResetLoading, setAdminResetLoading] = useState(false)
+  const [dataFromCache, setDataFromCache] = useState(false)
   const historyScrollRef = useRef(null)
   const historyLoadingDelayRef = useRef(null)
   useEffect(() => {
@@ -104,12 +108,29 @@ export default function Character() {
 
   async function load() {
     setLoading(true)
+    setDataFromCache(false)
     try {
-      const [char, shopRes] = await Promise.all([getCharacter(), getShop()])
+      const char = await getCharacter()
       setCharacter(char)
-      setShop(shopRes.items || [])
+      setDataFromCache(!!char?.fromCache)
       setEventCooldownSec(char?.event_cooldown_remaining_sec ?? 0)
       checkAdmin()
+      try {
+        const shopRes = await getShop()
+        setShop(shopRes.items || [])
+      } catch {
+        setShop([])
+      }
+      storage.getItem('timezone_auto_done').then((done) => {
+        if (done === '1') return
+        const tz = detectDeviceTimezone()
+        updateProfile({ timezone: tz })
+          .then(() => {
+            storage.setItem('timezone_auto_done', '1')
+            setCharacter((prev) => (prev ? { ...prev, timezone: tz } : null))
+          })
+          .catch(() => {})
+      })
     } catch {
       setCharacter(null)
       setShop([])
@@ -295,7 +316,14 @@ export default function Character() {
     }
   }
 
-  const inventory = character?.inventory || []
+  const inventoryRaw = character?.inventory || []
+  const inventoryOrder = { суп: 0, вода: 1, аптечка: 2 }
+  const inventory = [...inventoryRaw].sort((a, b) => {
+    const oa = inventoryOrder[a.item_name] ?? 99
+    const ob = inventoryOrder[b.item_name] ?? 99
+    if (oa !== ob) return oa - ob
+    return (a.item_name || '').localeCompare(b.item_name || '')
+  })
   const inventoryCount = inventory.reduce((s, it) => s + (it.quantity || 0), 0)
 
   return (
@@ -316,11 +344,18 @@ export default function Character() {
         </button>
       </header>
 
+      {dataFromCache && (
+        <p className="cache-hint" role="status">
+          Данные из кэша (нет связи). При появлении сети обновятся.
+        </p>
+      )}
+
       <div className="character-content">
         <CharacterRoom
           inventory={character?.inventory ?? []}
           backgroundTexture={character?.background_skin_url ?? ''}
           characterSkin={character?.character_skin_url ?? ''}
+          timezone={character?.timezone ?? ''}
         />
 
         <div className="card island character-stats-island">

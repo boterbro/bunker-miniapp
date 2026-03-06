@@ -14,9 +14,9 @@ export default {
   firstaid:  { x: 325, y: 63,  width: 16,  height: 20 },
   character: [
     { x: 26,  y: 158, scale: 0.85 },
-    { x: 152, y: 162, scale: 1 },
-    { x: 242, y: 160, scale: 0.95 },
-    { x: 100, y: 160, scale: 0.95 },
+    { x: 80,  y: 179, scale: 1.8 },
+    { x: 240, y: 192, scale: 1.8 },
+    { x: 117, y: 187, scale: 1.8 },
   ],
   can: [
     { x: 275, y: 90,  width: 12, height: 14 },

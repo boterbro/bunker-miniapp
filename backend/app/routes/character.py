@@ -160,6 +160,7 @@ def get_character(
         "inventory": inventory,
         "can_regen": can_regen,
         "event_cooldown_remaining_sec": event_cooldown_remaining_sec,
+        "timezone": tz_str,
     }
 
 

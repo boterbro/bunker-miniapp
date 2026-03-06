@@ -1,25 +1,13 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getProfile, updateProfile, getOverdueTasks } from '../lib/api'
-
-const TIMEZONE_OPTIONS = [
-  { value: 'Europe/Kaliningrad', label: 'Калининград (МСК−1)' },
-  { value: 'Europe/Moscow', label: 'Москва (МСК 0)' },
-  { value: 'Europe/Samara', label: 'Самара (МСК+1)' },
-  { value: 'Asia/Yekaterinburg', label: 'Екатеринбург (МСК+2)' },
-  { value: 'Asia/Omsk', label: 'Омск (МСК+3)' },
-  { value: 'Asia/Krasnoyarsk', label: 'Красноярск (МСК+4)' },
-  { value: 'Asia/Irkutsk', label: 'Иркутск (МСК+5)' },
-  { value: 'Asia/Yakutsk', label: 'Якутск (МСК+6)' },
-  { value: 'Asia/Vladivostok', label: 'Владивосток (МСК+7)' },
-  { value: 'Asia/Magadan', label: 'Магадан (МСК+8)' },
-  { value: 'Asia/Kamchatka', label: 'Камчатка (МСК+9)' },
-]
+import { getProfile, updateProfile, getOverdueTasks, getAdminStatus } from '../lib/api'
+import { TIMEZONE_OPTIONS } from '../lib/timezone'
 
 export default function Settings() {
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
   const [overdue, setOverdue] = useState([])
+  const [isAdmin, setIsAdmin] = useState(false)
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(null)
   const [editTimezone, setEditTimezone] = useState('Europe/Moscow')
@@ -31,13 +19,19 @@ export default function Settings() {
   async function load() {
     setLoading(true)
     try {
-      const [p, o] = await Promise.all([getProfile(), getOverdueTasks()])
+      const [p, o, adminRes] = await Promise.all([
+        getProfile(),
+        getOverdueTasks(),
+        getAdminStatus().then(() => true).catch(() => false),
+      ])
       setProfile(p || {})
       setOverdue(o.tasks || [])
+      setIsAdmin(adminRes === true)
       setEditTimezone(p?.timezone ?? 'Europe/Moscow')
     } catch {
       setProfile({})
       setOverdue([])
+      setIsAdmin(false)
     } finally {
       setLoading(false)
     }
@@ -129,6 +123,7 @@ export default function Settings() {
         </Link>
       </div>
 
+      {isAdmin && (
       <div className="card">
         <Link to="/settings/room-editor" style={{ color: 'inherit', textDecoration: 'none' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -137,6 +132,7 @@ export default function Settings() {
           </div>
         </Link>
       </div>
+      )}
     </>
   )
 }

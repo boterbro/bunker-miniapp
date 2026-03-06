@@ -44,17 +44,29 @@ function getInventoryMap(inventory) {
   return map
 }
 
-function getTimeOfDaySlot() {
-  const h = new Date().getHours()
-  if (h >= 0 && h < 6) return 0
-  if (h >= 6 && h < 12) return 1
-  if (h >= 12 && h < 18) return 2
-  return 3
+/** Час (0–23) в часовом поясе пользователя. Утро 6:01–11:00, день 11:01–16:00, вечер 16:01–21:00, ночь 21:01–6:00. */
+function getHourInTimezone(timezone) {
+  if (!timezone || typeof timezone !== 'string') return new Date().getHours()
+  try {
+    const s = new Date().toLocaleString('en-GB', { timeZone: timezone.trim(), hour: '2-digit', hour12: false })
+    const h = parseInt(s, 10)
+    return Number.isFinite(h) ? h : new Date().getHours()
+  } catch {
+    return new Date().getHours()
+  }
 }
 
-/** Персонаж спит: после 21:00 до 6:00 — не показываем, кровать с текстом «кто-то спит» */
-function getIsSleeping() {
-  const h = new Date().getHours()
+function getTimeOfDaySlot(timezone) {
+  const h = getHourInTimezone(timezone)
+  if (h >= 21 || h < 6) return 0   // ночь
+  if (h < 11) return 1             // утро 6:01–11:00
+  if (h < 16) return 2              // день 11:01–16:00
+  return 3                          // вечер 16:01–21:00
+}
+
+/** Персонаж спит: ночь 21:01–6:00 — не показываем */
+function getIsSleeping(timezone) {
+  const h = getHourInTimezone(timezone)
   return h >= 21 || h < 6
 }
 
@@ -94,20 +106,22 @@ export default function CharacterRoom({
   className = '',
   editorMode = false,
   editorTimeSlot = 0,
+  timezone = '',
 }) {
   const layout = layoutProp || roomLayout
   const inv = useMemo(() => getInventoryMap(inventory), [inventory])
-  const [slot, setSlot] = useState(() => getTimeOfDaySlot())
+  const [slot, setSlot] = useState(() => getTimeOfDaySlot(timezone))
   const [bgFailed, setBgFailed] = useState(false)
   const [skinFailed, setSkinFailed] = useState(false)
   useEffect(() => {
     if (editorMode) return
-    const t = setInterval(() => setSlot(getTimeOfDaySlot()), 60 * 1000)
+    setSlot(getTimeOfDaySlot(timezone))
+    const t = setInterval(() => setSlot(getTimeOfDaySlot(timezone)), 60 * 1000)
     return () => clearInterval(t)
-  }, [editorMode])
+  }, [editorMode, timezone])
   useEffect(() => setBgFailed(false), [backgroundTexture])
   useEffect(() => setSkinFailed(false), [characterSkin])
-  const isSleeping = editorMode ? false : getIsSleeping()
+  const isSleeping = editorMode ? false : getIsSleeping(timezone)
   const effectiveSlot = editorMode ? editorTimeSlot : slot
   const pos = (layout.character && layout.character[effectiveSlot]) ? layout.character[effectiveSlot] : DEFAULT_POSITIONS[effectiveSlot]
   const base = textureBase || ''
