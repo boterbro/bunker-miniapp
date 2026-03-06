@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from database.db import db
-from app.deps import get_user_id
+from app.auth import get_display_name_from_init_data
+from app.deps import get_telegram_init_data, get_user_id
 
 router = APIRouter()
 
@@ -17,11 +18,18 @@ class UpdateProfileBody(BaseModel):
 
 
 @router.get("")
-def get_profile(user_id: int = Depends(get_user_id)):
+def get_profile(
+    user_id: int = Depends(get_user_id),
+    init_data: str = Depends(get_telegram_init_data),
+):
     """Профиль: username, profile_name, timezone, email, created_at. Создаёт игрока при первом заходе."""
     player = db.get_player(user_id)
+    display_name = get_display_name_from_init_data(init_data)
     if not player:
-        db.create_player(user_id, "")
+        db.create_player(user_id, display_name)
+        player = db.get_player(user_id)
+    elif not (player.get("username") or "").strip() and display_name:
+        db.set_username(user_id, display_name)
         player = db.get_player(user_id)
     profile = db.get_profile(user_id)
     if not profile:

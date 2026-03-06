@@ -5,6 +5,13 @@ from app.auth import get_user_id_from_init_data
 from config import ADMIN_USER_IDS
 
 
+def get_telegram_init_data(
+    x_telegram_init_data: str | None = Header(None, alias="X-Telegram-Init-Data"),
+) -> str:
+    """Возвращает заголовок X-Telegram-Init-Data (может быть пустым)."""
+    return x_telegram_init_data or ""
+
+
 def get_user_id(
     x_telegram_init_data: str | None = Header(None, alias="X-Telegram-Init-Data"),
 ) -> int:

@@ -12,7 +12,8 @@ from mechanics.events import (
     select_event,
     apply_event_to_player,
 )
-from app.deps import get_user_id
+from app.auth import get_display_name_from_init_data
+from app.deps import get_telegram_init_data, get_user_id
 
 router = APIRouter()
 
@@ -108,12 +109,20 @@ def _try_apply_night_phase(user_id: int) -> None:
 
 
 @router.get("")
-def get_character(user_id: int = Depends(get_user_id)):
+def get_character(
+    user_id: int = Depends(get_user_id),
+    init_data: str = Depends(get_telegram_init_data),
+):
     """Статы персонажа и инвентарь. Создаёт игрока при первом заходе."""
     player = db.get_player(user_id)
+    display_name = get_display_name_from_init_data(init_data)
     if not player:
-        db.create_player(user_id, "")
+        db.create_player(user_id, display_name)
         player = db.get_player(user_id)
+    elif not (player.get("username") or "").strip():
+        if display_name:
+            db.set_username(user_id, display_name)
+            player = db.get_player(user_id)
     _try_apply_night_phase(user_id)
     player = db.get_player(user_id)
     inventory = db.get_inventory(user_id)

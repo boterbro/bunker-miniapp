@@ -113,12 +113,19 @@ class Database:
         bunker_date = get_moscow_regen_date()
         cursor.execute(
             'INSERT OR IGNORE INTO players (user_id, username, life_started_at) VALUES (?, ?, ?)',
-            (user_id, username, bunker_date),
+            (user_id, username or "", bunker_date),
         )
         cursor.execute(
             'UPDATE players SET life_started_at = ?, username = ? WHERE user_id = ? AND life_started_at IS NULL',
-            (bunker_date, username, user_id),
+            (bunker_date, username or "", user_id),
         )
+        conn.commit()
+        conn.close()
+
+    def set_username(self, user_id: int, username: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET username = ? WHERE user_id = ?', (username or "", user_id))
         conn.commit()
         conn.close()
 
@@ -246,13 +253,16 @@ class Database:
         conn.close()
 
     def list_players(self) -> List[Dict[str, Any]]:
-        """Список всех игроков: user_id, username (для админки)."""
+        """Список всех игроков: user_id, username (для админки). username или profile_name."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute('SELECT user_id, username FROM players ORDER BY user_id')
+        cursor.execute('SELECT user_id, username, profile_name FROM players ORDER BY user_id')
         rows = cursor.fetchall()
         conn.close()
-        return [{"user_id": r[0], "username": r[1] or ""} for r in rows]
+        return [
+            {"user_id": r[0], "username": (r[1] or "").strip() or (r[2] or "").strip() or ""}
+            for r in rows
+        ]
 
     def set_player_stats(self, user_id: int, *, coins: int | None = None, health: int | None = None, hunger: int | None = None, thirst: int | None = None) -> bool:
         """Установить статы персонажа (для админки). Значения в допустимых границах."""
