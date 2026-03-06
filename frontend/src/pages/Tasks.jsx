@@ -96,12 +96,11 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
         <form onSubmit={handleAddSubtask} className="add-subtask-row add-subtask-row-mini">
           <input
             type="text"
-            className="add-subtask-input modal-input"
-            placeholder="+ подпункт"
+            className="add-subtask-input input-strip"
+            placeholder="Добавить подпункт"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
           />
-          <button type="submit" className="modal-submit task-btn-sm">+</button>
         </form>
         <div className="task-detail-actions">
           {task.status === 'active' && (
@@ -629,15 +628,16 @@ export default function Tasks() {
             )}
             <div className="add-task-subtasks-label">Подпункты</div>
             {newSubtasks.map((val, i) => (
-              <input
-                key={i}
-                ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
-                type="text"
-                placeholder={i === newSubtasks.length - 1 ? 'Добавить подпункт' : 'Подпункт'}
-                value={val}
-                onChange={(e) => handleSubtaskChange(i, e.target.value)}
-                className="add-task-row-input"
-              />
+              <div key={i} className="add-task-row add-task-row-subtask">
+                <input
+                  ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
+                  type="text"
+                  placeholder={i === newSubtasks.length - 1 ? 'Добавить подпункт' : 'Подпункт'}
+                  value={val}
+                  onChange={(e) => handleSubtaskChange(i, e.target.value)}
+                  className="add-task-subtask-input"
+                />
+              </div>
             ))}
             {addError && <p className="modal-error add-task-error">{addError}</p>}
             <div className="add-task-fullscreen-actions">

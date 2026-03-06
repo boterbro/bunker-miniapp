@@ -461,6 +461,17 @@ input, select {
 .task-circle-sm svg { width: 10px; height: 10px; }
 .add-subtask-row-mini { margin-top: 8px !important; padding-top: 8px !important; border-top: 1px solid var(--border); }
 .add-subtask-row-mini .modal-input { margin-bottom: 0; }
+.add-subtask-row-mini .input-strip {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--island);
+  color: var(--text);
+  box-sizing: border-box;
+}
+.add-subtask-row-mini .input-strip::placeholder { color: var(--text-muted); }
 .task-btn-sm { padding: 6px 12px; min-width: 36px; }
 .task-detail-actions { display: flex; gap: 8px; margin-top: 12px; }
 
@@ -621,6 +632,21 @@ input, select {
   text-align: right;
 }
 .add-task-row-input::placeholder { color: var(--text-muted); }
+.add-task-row-subtask {
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.add-task-row-subtask:last-of-type { margin-bottom: 0; }
+.add-task-subtask-input {
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  box-sizing: border-box;
+}
+.add-task-subtask-input::placeholder { color: var(--text-muted); }
 .add-task-subtasks-label {
   font-size: 13px;
   color: var(--text-muted);
