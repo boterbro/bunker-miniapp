@@ -1197,6 +1197,22 @@ input, select {
   color: var(--text-muted);
   margin-top: 6px;
 }
+
+.character-room {
+  width: 100%;
+  margin: 0 0 12px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--island);
+}
+.character-room-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  min-height: 120px;
+  max-height: 160px;
+  object-fit: cover;
+}
 .character-stats-island {
   padding: 14px 18px;
 }

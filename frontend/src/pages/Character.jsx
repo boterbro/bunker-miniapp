@@ -14,6 +14,7 @@ import {
   getAdminPlayer,
   updateAdminPlayer,
 } from '../lib/api'
+import CharacterRoom from '../components/CharacterRoom'
 
 const ITEM_EMOJI = {
   суп: '🥫',
@@ -314,6 +315,8 @@ export default function Character() {
           </svg>
         </button>
       </header>
+
+      <CharacterRoom inventory={character?.inventory ?? []} />
 
       <div className="card island character-stats-island">
         <div className="character-stats-grid">
