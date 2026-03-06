@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import CharacterRoom from '../components/CharacterRoom'
 import roomLayout from '../config/roomLayout'
@@ -8,6 +8,21 @@ const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
 const SIMPLE_KEYS = ['bed', 'panel', 'gasmask', 'table', 'flashlight', 'toolkit', 'mousetrap', 'cabinet', 'firstaid']
 const SLOT_KEYS = ['can', 'bottle']
 const SLOT_COUNT = 4
+
+/** Базовые размеры для сохранения соотношения сторон при масштабе (width × height) */
+const BASE_SIZES = {
+  bed:       { width: 55,  height: 50 },
+  panel:     { width: 48,  height: 58 },
+  gasmask:   { width: 24,  height: 24 },
+  table:     { width: 72,  height: 24 },
+  flashlight:{ width: 28,  height: 12 },
+  toolkit:   { width: 22,  height: 12 },
+  mousetrap: { width: 16,  height: 10 },
+  cabinet:   { width: 92,  height: 108 },
+  firstaid:  { width: 16,  height: 20 },
+  can:       { width: 10,  height: 12 },
+  bottle:    { width: 6,   height: 16 },
+}
 
 function NumInput({ value, onChange, min, max, step = 1, title }) {
   return (
@@ -26,8 +41,10 @@ function NumInput({ value, onChange, min, max, step = 1, title }) {
 
 export default function RoomEditor() {
   const navigate = useNavigate()
+  const overlayRef = useRef(null)
   const [layout, setLayout] = useState(DEFAULT_LAYOUT)
   const [copied, setCopied] = useState(false)
+  const [dragging, setDragging] = useState(null)
 
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
@@ -40,6 +57,19 @@ export default function RoomEditor() {
       tg.BackButton.hide()
     }
   }, [navigate])
+
+  function clientToViewbox(clientX, clientY) {
+    const svg = overlayRef.current
+    if (!svg) return { x: 0, y: 0 }
+    const pt = svg.createSVGPoint()
+    pt.x = clientX
+    pt.y = clientY
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return { x: 0, y: 0 }
+    const inverted = ctm.inverse()
+    const vb = pt.matrixTransform(inverted)
+    return { x: vb.x, y: vb.y }
+  }
 
   const update = useCallback((key, field, value) => {
     setLayout((prev) => ({
@@ -54,6 +84,83 @@ export default function RoomEditor() {
       [key]: prev[key].map((item, i) => (i === index ? { ...item, [field]: value } : item)),
     }))
   }, [])
+
+  const getScale = useCallback((key, item) => {
+    const base = BASE_SIZES[key] || BASE_SIZES[key === 'can' ? 'can' : 'bottle']
+    if (!item || !base) return 1
+    return (item.width || base.width) / base.width
+  }, [])
+
+  const setScale = useCallback((key, scale) => {
+    const base = BASE_SIZES[key]
+    if (!base) return
+    const width = Math.round(base.width * scale)
+    const height = Math.round(base.height * scale)
+    setLayout((prev) => {
+      if (Array.isArray(prev[key])) {
+        return {
+          ...prev,
+          [key]: prev[key].map((item) => ({ ...item, width, height })),
+        }
+      }
+      return {
+        ...prev,
+        [key]: { ...prev[key], width, height },
+      }
+    })
+  }, [])
+
+  const handlePointerDown = useCallback((key, index, e) => {
+    e.preventDefault()
+    const vb = clientToViewbox(e.clientX, e.clientY)
+    const item = index != null ? layout[key][index] : layout[key]
+    setDragging({
+      key,
+      index,
+      startVb: vb,
+      startX: item.x,
+      startY: item.y,
+    })
+  }, [layout])
+
+  const handlePointerMove = useCallback((e) => {
+    if (!dragging) return
+    const vb = clientToViewbox(e.clientX, e.clientY)
+    const dx = vb.x - dragging.startVb.x
+    const dy = vb.y - dragging.startVb.y
+    const newX = Math.round(dragging.startX + dx)
+    const newY = Math.round(dragging.startY + dy)
+    setLayout((prev) => {
+      if (dragging.index != null) {
+        return {
+          ...prev,
+          [dragging.key]: prev[dragging.key].map((item, i) =>
+            i === dragging.index ? { ...item, x: newX, y: newY } : item
+          ),
+        }
+      }
+      return {
+        ...prev,
+        [dragging.key]: { ...prev[dragging.key], x: newX, y: newY },
+      }
+    })
+  }, [dragging])
+
+  const handlePointerUp = useCallback(() => {
+    setDragging(null)
+  }, [])
+
+  useEffect(() => {
+    if (!dragging) return
+    const onMove = (e) => handlePointerMove(e)
+    const onUp = () => handlePointerUp()
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+  }, [dragging, handlePointerMove, handlePointerUp])
 
   const exportToClipboard = useCallback(() => {
     const validJs = `/**
@@ -81,25 +188,67 @@ export default ${JSON.stringify(layout, null, 2)}
         <h1 className="room-editor-title">Редактор комнаты</h1>
       </header>
 
-      <div className="room-editor-preview">
-        <CharacterRoom
-          inventory={[
-            { item_name: 'суп', quantity: 4 },
-            { item_name: 'вода', quantity: 4 },
-            { item_name: 'фонарик', quantity: 1 },
-            { item_name: 'противогаз', quantity: 1 },
-            { item_name: 'ловушка', quantity: 1 },
-            { item_name: 'ремкомплект', quantity: 1 },
-            { item_name: 'аптечка', quantity: 1 },
-          ]}
-          layout={layout}
-          showCoordGrid
-        />
+      <div className="room-editor-preview-wrap">
+        <div className="room-editor-preview">
+          <CharacterRoom
+            inventory={[
+              { item_name: 'суп', quantity: 4 },
+              { item_name: 'вода', quantity: 4 },
+              { item_name: 'фонарик', quantity: 1 },
+              { item_name: 'противогаз', quantity: 1 },
+              { item_name: 'ловушка', quantity: 1 },
+              { item_name: 'ремкомплект', quantity: 1 },
+              { item_name: 'аптечка', quantity: 1 },
+            ]}
+            layout={layout}
+            showCoordGrid
+          />
+        </div>
+        <svg
+          ref={overlayRef}
+          className="room-editor-overlay"
+          viewBox="0 0 360 200"
+          preserveAspectRatio="xMidYMid slice"
+          onPointerLeave={handlePointerUp}
+        >
+          {SIMPLE_KEYS.map((key) => {
+            const item = layout[key]
+            if (!item) return null
+            return (
+              <rect
+                key={key}
+                x={item.x}
+                y={item.y}
+                width={item.width}
+                height={item.height}
+                fill="transparent"
+                onPointerDown={(e) => handlePointerDown(key, null, e)}
+                style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+              />
+            )
+          })}
+          {SLOT_KEYS.map((key) =>
+            Array.isArray(layout[key])
+              ? layout[key].slice(0, SLOT_COUNT).map((item, index) => (
+                  <rect
+                    key={`${key}-${index}`}
+                    x={item.x}
+                    y={item.y}
+                    width={item.width}
+                    height={item.height}
+                    fill="transparent"
+                    onPointerDown={(e) => handlePointerDown(key, index, e)}
+                    style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+                  />
+                ))
+              : null
+          )}
+        </svg>
       </div>
 
       <div className="room-editor-form-wrap">
         <p className="room-editor-hint">
-          Меняй числа и смотри превью. ViewBox: 0 0 360 200. Координаты и размеры могут быть отрицательными по любым осям.
+          Перетаскивай объекты пальцем по превью. Позиция (x, y) и масштаб — в полях ниже. Соотношение сторон сохраняется.
         </p>
 
         {SIMPLE_KEYS.map((key) => (
@@ -107,23 +256,56 @@ export default ${JSON.stringify(layout, null, 2)}
             <span className="room-editor-label">{key}</span>
             <NumInput value={layout[key].x} onChange={(v) => update(key, 'x', v)} title="x" />
             <NumInput value={layout[key].y} onChange={(v) => update(key, 'y', v)} title="y" />
-            <NumInput value={layout[key].width} onChange={(v) => update(key, 'width', v)} title="width" />
-            <NumInput value={layout[key].height} onChange={(v) => update(key, 'height', v)} title="height" />
+            <span className="room-editor-scale-label">масшт.</span>
+            <NumInput
+              value={getScale(key, layout[key]).toFixed(2)}
+              onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) setScale(key, n) }}
+              step={0.1}
+              title="масштаб"
+            />
           </div>
         ))}
 
-        {SLOT_KEYS.map((key) =>
-          Array.isArray(layout[key])
-            ? layout[key].slice(0, SLOT_COUNT).map((item, index) => (
-                <div key={`${key}-${index}`} className="room-editor-row">
-                  <span className="room-editor-label">{key} {index + 1}</span>
-                  <NumInput value={item.x} onChange={(v) => updateSlot(key, index, 'x', v)} title="x" />
-                  <NumInput value={item.y} onChange={(v) => updateSlot(key, index, 'y', v)} title="y" />
-                  <NumInput value={item.width} onChange={(v) => updateSlot(key, index, 'width', v)} title="width" />
-                  <NumInput value={item.height} onChange={(v) => updateSlot(key, index, 'height', v)} title="height" />
-                </div>
-              ))
-            : null
+        {Array.isArray(layout.can) && (
+          <>
+            <div className="room-editor-row">
+              <span className="room-editor-label">can масшт.</span>
+              <NumInput
+                value={getScale('can', layout.can[0]).toFixed(2)}
+                onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) setScale('can', n) }}
+                step={0.1}
+                title="масштаб банок"
+              />
+            </div>
+            {layout.can.slice(0, SLOT_COUNT).map((item, index) => (
+              <div key={`can-${index}`} className="room-editor-row">
+                <span className="room-editor-label">can {index + 1}</span>
+                <NumInput value={item.x} onChange={(v) => updateSlot('can', index, 'x', v)} title="x" />
+                <NumInput value={item.y} onChange={(v) => updateSlot('can', index, 'y', v)} title="y" />
+              </div>
+            ))}
+          </>
+        )}
+
+        {Array.isArray(layout.bottle) && (
+          <>
+            <div className="room-editor-row">
+              <span className="room-editor-label">bottle масшт.</span>
+              <NumInput
+                value={getScale('bottle', layout.bottle[0]).toFixed(2)}
+                onChange={(v) => { const n = Number(v); if (Number.isFinite(n) && n > 0) setScale('bottle', n) }}
+                step={0.1}
+                title="масштаб бутылок"
+              />
+            </div>
+            {layout.bottle.slice(0, SLOT_COUNT).map((item, index) => (
+              <div key={`bottle-${index}`} className="room-editor-row">
+                <span className="room-editor-label">bottle {index + 1}</span>
+                <NumInput value={item.x} onChange={(v) => updateSlot('bottle', index, 'x', v)} title="x" />
+                <NumInput value={item.y} onChange={(v) => updateSlot('bottle', index, 'y', v)} title="y" />
+              </div>
+            ))}
+          </>
         )}
 
         <div className="room-editor-actions">
