@@ -202,11 +202,12 @@ export default function CharacterRoom({
           height={24}
           fallback={
             <g>
+              {/* Ножки сзади стола */}
+              <line x1="130" y1="174" x2="130" y2="188" stroke="#353028" strokeWidth="2" />
+              <line x1="154" y1="174" x2="154" y2="188" stroke="#353028" strokeWidth="2" />
+              <line x1="178" y1="174" x2="178" y2="188" stroke="#353028" strokeWidth="2" />
+              <line x1="202" y1="174" x2="202" y2="188" stroke="#353028" strokeWidth="2" />
               <rect x="128" y="152" width="72" height="24" rx="0.5" fill="#4a4035" stroke="#5a5045" strokeWidth="0.5" />
-              <line x1="138" y1="174" x2="138" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="162" y1="174" x2="162" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="186" y1="174" x2="186" y2="188" stroke="#353028" strokeWidth="2" />
-              <line x1="210" y1="174" x2="210" y2="188" stroke="#353028" strokeWidth="2" />
             </g>
           }
         />
