@@ -201,7 +201,7 @@ input, select {
 .tasks-content .add-task-wrap .add-task-btn { margin: 0; }
 .tasks-content .add-task-wrap .add-task-btn + .add-task-btn { margin-top: 0; }
 
-.calendar-island { padding: 14px; }
+.calendar-island { padding: 14px; overflow: hidden; }
 .calendar-month-row {
   display: flex;
   justify-content: center;
@@ -211,6 +211,19 @@ input, select {
 .calendar-month-label {
   font-size: 14px;
   color: var(--text-muted);
+}
+.calendar-viewport {
+  overflow: hidden;
+  width: 100%;
+}
+.calendar-strip {
+  display: flex;
+  width: 200%;
+}
+.calendar-page {
+  flex: 0 0 50%;
+  min-width: 50%;
+  box-sizing: border-box;
 }
 .calendar-grid {
   display: grid;
@@ -452,26 +465,31 @@ input, select {
 .task-detail-actions { display: flex; gap: 8px; margin-top: 12px; }
 
 .matrix-modal-overlay {
-  padding: 12px;
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   align-items: stretch;
-  justify-content: center;
+  justify-content: stretch;
 }
 .matrix-modal-content {
   width: 100%;
-  max-width: 96vw;
-  height: 92vh;
-  max-height: 92vh;
+  height: 100%;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+  padding: 12px;
 }
 .matrix-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 8px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
@@ -482,7 +500,7 @@ input, select {
   border-radius: var(--radius-sm);
   padding: 10px;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -499,7 +517,8 @@ input, select {
   margin: 0;
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .matrix-quadrant-item {
   display: flex;
@@ -524,6 +543,117 @@ input, select {
   border: 1px solid var(--border);
 }
 .add-task-btn:hover { background: var(--border); }
+
+/* ---------- Полноэкранное добавление задачи ---------- */
+.add-task-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: auto;
+}
+.add-task-fullscreen-header {
+  display: flex;
+  align-items: center;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+.add-task-back {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 28px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.add-task-fullscreen-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.add-task-fullscreen-form {
+  flex: 1;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.add-task-input-main {
+  width: 100%;
+  padding: 16px 18px;
+  font-size: 17px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--island);
+  color: var(--text);
+  margin-bottom: 20px;
+  box-sizing: border-box;
+}
+.add-task-input-main::placeholder { color: var(--text-muted); }
+.add-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--island);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 10px;
+}
+.add-task-row-label {
+  color: var(--text-muted);
+  font-size: 15px;
+}
+.add-task-row-value { font-size: 15px; color: var(--text); }
+.add-task-row-input {
+  flex: 1;
+  max-width: 60%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  text-align: right;
+}
+.add-task-row-input::placeholder { color: var(--text-muted); }
+.add-task-subtasks-label {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 16px 0 8px;
+}
+.add-task-chips { margin-bottom: 12px; }
+.add-task-error { margin-top: 8px; }
+.add-task-fullscreen-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+  padding-top: 16px;
+}
+.add-task-btn-primary {
+  flex: 1;
+  padding: 14px 20px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.add-task-btn-secondary {
+  padding: 14px 20px;
+  background: var(--border);
+  color: var(--text);
+  border: none;
+  border-radius: var(--radius);
+  font-size: 16px;
+  cursor: pointer;
+}
 
 .modal-overlay {
   position: fixed;

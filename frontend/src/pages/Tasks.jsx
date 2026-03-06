@@ -309,6 +309,15 @@ export default function Tasks() {
     setTimeout(() => lastSubtaskInputRef.current?.focus(), 50)
   }
 
+  function handleSubtaskChange(i, value) {
+    setNewSubtasks((prev) => {
+      const n = [...prev]
+      n[i] = value
+      if (i === prev.length - 1 && value.trim() !== '') n.push('')
+      return n
+    })
+  }
+
   function setSubtaskAt(i, val) {
     setNewSubtasks((prev) => { const n = [...prev]; n[i] = val; return n })
   }
@@ -349,25 +358,36 @@ export default function Tasks() {
     new Set(allForCategories.map((t) => t.category).filter(Boolean)),
   ).slice(0, 8)
 
-  const calendarStart = (() => {
-    const d = new Date()
-    d.setMonth(d.getMonth() + monthOffset)
-    d.setDate(1)
-    const day = d.getDay() === 0 ? 6 : d.getDay() - 1
-    d.setDate(d.getDate() - day)
-    return d
-  })()
-  const calendarDays = []
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(calendarStart)
-    d.setDate(d.getDate() + i)
-    calendarDays.push(d)
+  function buildCalendarDays(offset) {
+    const start = (() => {
+      const d = new Date()
+      d.setMonth(d.getMonth() + offset)
+      d.setDate(1)
+      const day = d.getDay() === 0 ? 6 : d.getDay() - 1
+      d.setDate(d.getDate() - day)
+      return d
+    })()
+    const days = []
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start)
+      d.setDate(d.getDate() + i)
+      days.push(d)
+    }
+    return days
   }
+  const calendarDays = buildCalendarDays(monthOffset)
+  const calendarDaysNext = buildCalendarDays(monthOffset + 1)
   const currentMonth = (() => {
     const d = new Date()
     d.setMonth(d.getMonth() + monthOffset)
     return d
   })()
+  const nextMonth = (() => {
+    const d = new Date()
+    d.setMonth(d.getMonth() + monthOffset + 1)
+    return d
+  })()
+  const calendarViewportRef = useRef(null)
 
   const tgUser = typeof window !== 'undefined' ? window.Telegram?.WebApp?.initDataUnsafe?.user : null
   const avatarPhoto = tgUser?.photo_url
@@ -414,8 +434,8 @@ export default function Tasks() {
             if (Math.abs(dx) > 8 || Math.abs(dy) > 8) calendarDragStarted.current = Math.abs(dx) > Math.abs(dy)
           }
           if (calendarDragStarted.current) {
-            const max = 120
-            setCalendarDragX(Math.max(-max, Math.min(max, dx)))
+            const w = calendarViewportRef.current?.offsetWidth ?? 320
+            setCalendarDragX(Math.max(-w, Math.min(w, dx)))
           }
         }}
         onTouchEnd={(e) => {
@@ -423,11 +443,11 @@ export default function Tasks() {
           if (!t || !calendarTouchStart.current) return
           const dx = t.clientX - calendarTouchStart.current.x
           const minSwipe = 50
-          if (calendarDragStarted.current && dx > minSwipe) {
+          if (calendarDragStarted.current && dx < -minSwipe) {
             setMonthOffset((o) => o + 1)
             setSwipeDir('left')
             setTimeout(() => setSwipeDir(null), 220)
-          } else if (calendarDragStarted.current && dx < -minSwipe) {
+          } else if (calendarDragStarted.current && dx > minSwipe) {
             setMonthOffset((o) => o - 1)
             setSwipeDir('right')
             setTimeout(() => setSwipeDir(null), 220)
@@ -441,36 +461,72 @@ export default function Tasks() {
             {currentMonth.getFullYear()}г. {MONTHS[currentMonth.getMonth()]}
           </span>
         </div>
-        <div
-          className={`calendar-grid${swipeDir ? ` calendar-swipe-${swipeDir}` : ''}`}
-          style={{ transform: calendarDragX ? `translateX(${calendarDragX}px)` : undefined }}
-        >
-          {WEEKDAYS.map((w) => (
-            <div key={w} className="calendar-weekday">{w}</div>
-          ))}
-          {calendarDays.map((d) => {
-            const key = formatDateKey(d)
-            const s = stats[key] || { total: 0, completed: 0 }
-            const overdue = overdueByDate[key] || 0
-            const isSelected = key === selectedDate
-            const isCurrentMonth = d.getMonth() === currentMonth.getMonth()
-            const isTodayCell = key === today
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setSelectedDate(key)}
-                className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonth ? 'calendar-day-other' : ''} ${isTodayCell ? 'calendar-day-today' : ''}`}
-              >
-                <span className="calendar-day-num">{d.getDate()}</span>
-                {overdue > 0 ? (
-                  <span className="calendar-day-overdue">{overdue}</span>
-                ) : s.total > 0 ? (
-                  <span className="calendar-day-count">{s.total}</span>
-                ) : null}
-              </button>
-            )
-          })}
+        <div className="calendar-viewport" ref={calendarViewportRef}>
+          <div
+            className="calendar-strip"
+            style={{ transform: `translateX(${calendarDragX}px)` }}
+          >
+            <div className="calendar-page">
+              <div className={`calendar-grid${swipeDir === 'left' ? ' calendar-swipe-left' : ''}${swipeDir === 'right' ? ' calendar-swipe-right' : ''}`}>
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="calendar-weekday">{w}</div>
+                ))}
+                {calendarDays.map((d) => {
+                  const key = formatDateKey(d)
+                  const s = stats[key] || { total: 0, completed: 0 }
+                  const overdue = overdueByDate[key] || 0
+                  const isSelected = key === selectedDate
+                  const isCurrentMonth = d.getMonth() === currentMonth.getMonth()
+                  const isTodayCell = key === today
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedDate(key)}
+                      className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonth ? 'calendar-day-other' : ''} ${isTodayCell ? 'calendar-day-today' : ''}`}
+                    >
+                      <span className="calendar-day-num">{d.getDate()}</span>
+                      {overdue > 0 ? (
+                        <span className="calendar-day-overdue">{overdue}</span>
+                      ) : s.total > 0 ? (
+                        <span className="calendar-day-count">{s.total}</span>
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div className="calendar-page">
+              <div className="calendar-grid">
+                {WEEKDAYS.map((w) => (
+                  <div key={`n-${w}`} className="calendar-weekday">{w}</div>
+                ))}
+                {calendarDaysNext.map((d) => {
+                  const key = formatDateKey(d)
+                  const s = stats[key] || { total: 0, completed: 0 }
+                  const overdue = overdueByDate[key] || 0
+                  const isSelected = key === selectedDate
+                  const isCurrentMonthNext = d.getMonth() === nextMonth.getMonth()
+                  const isTodayCell = key === today
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedDate(key)}
+                      className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonthNext ? 'calendar-day-other' : ''} ${isTodayCell ? 'calendar-day-today' : ''}`}
+                    >
+                      <span className="calendar-day-num">{d.getDate()}</span>
+                      {overdue > 0 ? (
+                        <span className="calendar-day-overdue">{overdue}</span>
+                      ) : s.total > 0 ? (
+                        <span className="calendar-day-count">{s.total}</span>
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -536,62 +592,59 @@ export default function Tasks() {
       </div>
 
       {showAddModal && (
-        <div className="modal-overlay" onClick={() => setShowAddModal(false)}>
-          <div className="card island modal-content" onClick={(e) => e.stopPropagation()}>
-            <h3 className="modal-title">Добавить задачу</h3>
-            <form onSubmit={handleAddTask}>
+        <div className="add-task-fullscreen">
+          <header className="add-task-fullscreen-header">
+            <button type="button" className="add-task-back" onClick={() => setShowAddModal(false)} aria-label="Назад">‹</button>
+            <h1 className="add-task-fullscreen-title">Добавить задачу</h1>
+          </header>
+          <form onSubmit={handleAddTask} className="add-task-fullscreen-form">
+            <input
+              type="text"
+              placeholder="Введите задачу"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              className="add-task-input-main"
+              autoFocus
+            />
+            <div className="add-task-row">
+              <span className="add-task-row-label">Дата</span>
+              <span className="add-task-row-value">{selectedDateObj.getDate()} {MONTHS[selectedDateObj.getMonth()]}. {selectedDateObj.getFullYear()}г.</span>
+            </div>
+            <div className="add-task-row">
+              <span className="add-task-row-label">Категория</span>
               <input
                 type="text"
-                placeholder="Введите задачу"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                className="modal-input"
-                autoFocus
-              />
-              <input
-                type="text"
-                placeholder="Категория (необязательно)"
+                placeholder="Необязательно"
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
-                className="modal-input"
+                className="add-task-row-input"
               />
-              {categorySuggestions.length > 0 && (
-                <div className="category-suggestions">
-                  {categorySuggestions.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      className="category-chip"
-                      onClick={() => setNewCategory(cat)}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <p style={{ fontSize: 13, marginBottom: 6 }}>Подпункты (необязательно):</p>
-              {newSubtasks.map((val, i) => (
-                <input
-                  key={i}
-                  ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
-                  type="text"
-                  placeholder="Подпункт"
-                  value={val}
-                  onChange={(e) => setSubtaskAt(i, e.target.value)}
-                  className="modal-input"
-                  style={{ marginBottom: 6 }}
-                />
-              ))}
-              <button type="button" tabIndex={-1} className="modal-cancel" style={{ marginBottom: 12 }} onClick={addNewSubtaskField}>
-                + Добавить подпункт
-              </button>
-              {addError && <p className="modal-error">{addError}</p>}
-              <div className="modal-actions">
-                <button type="submit" className="modal-submit">Сохранить</button>
-                <button type="button" onClick={() => setShowAddModal(false)} className="modal-cancel">Отмена</button>
+            </div>
+            {categorySuggestions.length > 0 && (
+              <div className="category-suggestions add-task-chips">
+                {categorySuggestions.map((cat) => (
+                  <button key={cat} type="button" className="category-chip" onClick={() => setNewCategory(cat)}>{cat}</button>
+                ))}
               </div>
-            </form>
-          </div>
+            )}
+            <div className="add-task-subtasks-label">Подпункты</div>
+            {newSubtasks.map((val, i) => (
+              <input
+                key={i}
+                ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
+                type="text"
+                placeholder={i === newSubtasks.length - 1 ? 'Добавить подпункт' : 'Подпункт'}
+                value={val}
+                onChange={(e) => handleSubtaskChange(i, e.target.value)}
+                className="add-task-row-input"
+              />
+            ))}
+            {addError && <p className="modal-error add-task-error">{addError}</p>}
+            <div className="add-task-fullscreen-actions">
+              <button type="button" onClick={() => setShowAddModal(false)} className="add-task-btn-secondary">Отмена</button>
+              <button type="submit" className="add-task-btn-primary">Сохранить</button>
+            </div>
+          </form>
         </div>
       )}
 
