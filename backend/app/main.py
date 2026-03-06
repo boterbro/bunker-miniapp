@@ -29,6 +29,12 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/tasks/ok")
+def tasks_route_check():
+    """Проверка, что маршрут /api/tasks доступен. Без авторизации. POST создание — по /api/tasks."""
+    return {"ok": True, "message": "POST задачи на этот же хост: POST /api/tasks"}
+
+
 @app.get("/me")
 def me(user_id: int = Depends(get_user_id)):
     """Возвращает user_id и базовые данные профиля после проверки initData."""

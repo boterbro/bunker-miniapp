@@ -35,7 +35,10 @@ export async function api(path, options = {}) {
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
     if (typeof msg !== 'string' || !msg) {
       if (res.status === 401) msg = 'Не авторизован. Откройте приложение из Telegram и проверьте BOT_TOKEN на сервере.'
-      else if (res.status === 404) msg = `Маршрут не найден (404). Проверьте VITE_API_URL: должен быть URL бэкенда без слэша в конце, например ${API_BASE}.`
+      else if (res.status === 404) {
+        const fullUrl = `${API_BASE}${path}`
+        msg = `404 — маршрут не найден. Запрос ушёл на: ${fullUrl}. Если тут localhost — задайте VITE_API_URL в Vercel и сделайте новый деплой.`
+      }
       else msg = msg || res.statusText || `Ошибка ${res.status}`
     }
     console.error('[API]', res.status, `${API_BASE}${path}`, err)
