@@ -220,6 +220,16 @@ input, select {
   display: flex;
   width: 200%;
 }
+.calendar-strip-three {
+  width: 300%;
+}
+.calendar-strip-three .calendar-page {
+  flex: 0 0 33.333%;
+  min-width: 33.333%;
+}
+.calendar-strip-snap {
+  transition: transform 0.25s ease-out;
+}
 .calendar-page {
   flex: 0 0 50%;
   min-width: 50%;
@@ -632,19 +642,66 @@ input, select {
   text-align: right;
 }
 .add-task-row-input::placeholder { color: var(--text-muted); }
+.add-task-row-tappable { cursor: pointer; }
+.add-task-row-input-full { max-width: none; flex: 1; text-align: left; }
+.add-task-row-category { cursor: text; }
+.add-task-date-picker-island {
+  margin-bottom: 16px;
+  padding: 12px;
+}
+.add-task-date-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.add-task-date-picker-arrow {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 20px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.add-task-date-picker-month { font-size: 14px; color: var(--text-muted); }
+.add-task-date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+}
+.add-task-date-picker-weekday {
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 4px 0;
+}
+.add-task-date-picker-day {
+  padding: 8px 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.add-task-date-picker-day:hover { background: var(--border); }
+.add-task-date-picker-day.selected { background: var(--progress-fill); color: var(--bg); }
 .add-task-row-subtask {
   padding: 12px 14px;
   margin-bottom: 10px;
+  box-sizing: border-box;
 }
 .add-task-row-subtask:last-of-type { margin-bottom: 0; }
 .add-task-subtask-input {
   width: 100%;
-  padding: 0;
+  padding: 0 8px;
   border: none;
   background: transparent;
   color: var(--text);
   font-size: 15px;
   box-sizing: border-box;
+  min-width: 0;
 }
 .add-task-subtask-input::placeholder { color: var(--text-muted); }
 .add-task-subtasks-label {
