@@ -3,15 +3,15 @@
  * character — позиции персонажа по времени суток [ночь, утро, день, вечер], каждое { x, y, scale }.
  */
 export default {
-  bed:       { x: 6,   y: 50,  width: 165, height: 150 },
-  panel:     { x: 118, y: 48,  width: 48,   height: 58 },
-  gasmask:   { x: 88,  y: 154, width: 24,   height: 24 },
-  table:     { x: 128, y: 152, width: 72,   height: 24 },
-  flashlight:{ x: 142, y: 156, width: 28,   height: 12 },
-  toolkit:   { x: 188, y: 158, width: 22,   height: 12 },
-  mousetrap: { x: 218, y: 172, width: 16,   height: 10 },
-  cabinet:   { x: 228, y: 44,  width: 92,   height: 108 },
-  firstaid:  { x: 298, y: 72,  width: 16,   height: 20 },
+  bed:       { x: -12, y: 116, width: 99,  height: 90 },
+  panel:     { x: 96,  y: 62,  width: 82,  height: 99 },
+  gasmask:   { x: 68,  y: 99,  width: 34,  height: 34 },
+  table:     { x: 116, y: 146, width: 122, height: 41 },
+  flashlight:{ x: 157, y: 150, width: 28,  height: 12 },
+  toolkit:   { x: 270, y: 64,  width: 35,  height: 19 },
+  mousetrap: { x: 164, y: 178, width: 25,  height: 16 },
+  cabinet:   { x: 255, y: 72,  width: 101, height: 119 },
+  firstaid:  { x: 325, y: 63,  width: 16,  height: 20 },
   character: [
     { x: 26,  y: 158, scale: 0.85 },
     { x: 152, y: 162, scale: 1 },
@@ -19,15 +19,15 @@ export default {
     { x: 100, y: 160, scale: 0.95 },
   ],
   can: [
-    { x: 236, y: 50,  width: 10, height: 12 },
-    { x: 248, y: 50,  width: 10, height: 12 },
-    { x: 260, y: 50,  width: 10, height: 12 },
-    { x: 236, y: 66,  width: 10, height: 12 },
+    { x: 275, y: 90,  width: 12, height: 14 },
+    { x: 290, y: 90,  width: 12, height: 14 },
+    { x: 305, y: 90,  width: 12, height: 14 },
+    { x: 320, y: 90,  width: 12, height: 14 },
   ],
   bottle: [
-    { x: 236, y: 76,  width: 6, height: 16 },
-    { x: 246, y: 76,  width: 6, height: 16 },
-    { x: 256, y: 76,  width: 6, height: 16 },
-    { x: 266, y: 76,  width: 6, height: 16 },
+    { x: 275, y: 112, width: 6, height: 17 },
+    { x: 290, y: 112, width: 6, height: 17 },
+    { x: 305, y: 112, width: 6, height: 17 },
+    { x: 320, y: 112, width: 6, height: 17 },
   ],
 }
