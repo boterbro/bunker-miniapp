@@ -9,7 +9,7 @@ const SIMPLE_KEYS = ['bed', 'panel', 'gasmask', 'table', 'flashlight', 'toolkit'
 const SLOT_KEYS = ['can', 'bottle']
 const SLOT_COUNT = 4
 
-function NumInput({ value, onChange, min, max = 360, step = 1, title }) {
+function NumInput({ value, onChange, min, max, step = 1, title }) {
   return (
     <input
       type="number"
@@ -99,16 +99,16 @@ export default ${JSON.stringify(layout, null, 2)}
 
       <div className="room-editor-form-wrap">
         <p className="room-editor-hint">
-          Меняй числа и смотри превью. ViewBox: 0 0 360 200 (x до 360, y до 200).
+          Меняй числа и смотри превью. ViewBox: 0 0 360 200. Координаты и размеры могут быть отрицательными по любым осям.
         </p>
 
         {SIMPLE_KEYS.map((key) => (
           <div key={key} className="room-editor-row">
             <span className="room-editor-label">{key}</span>
-            <NumInput value={layout[key].x} onChange={(v) => update(key, 'x', v)} min={-400} max={360} title="x" />
-            <NumInput value={layout[key].y} onChange={(v) => update(key, 'y', v)} min={-400} max={200} title="y" />
-            <NumInput value={layout[key].width} onChange={(v) => update(key, 'width', v)} min={1} max={360} title="width" />
-            <NumInput value={layout[key].height} onChange={(v) => update(key, 'height', v)} min={1} max={200} title="height" />
+            <NumInput value={layout[key].x} onChange={(v) => update(key, 'x', v)} title="x" />
+            <NumInput value={layout[key].y} onChange={(v) => update(key, 'y', v)} title="y" />
+            <NumInput value={layout[key].width} onChange={(v) => update(key, 'width', v)} title="width" />
+            <NumInput value={layout[key].height} onChange={(v) => update(key, 'height', v)} title="height" />
           </div>
         ))}
 
@@ -117,10 +117,10 @@ export default ${JSON.stringify(layout, null, 2)}
             ? layout[key].slice(0, SLOT_COUNT).map((item, index) => (
                 <div key={`${key}-${index}`} className="room-editor-row">
                   <span className="room-editor-label">{key} {index + 1}</span>
-                  <NumInput value={item.x} onChange={(v) => updateSlot(key, index, 'x', v)} min={-400} max={360} title="x" />
-                  <NumInput value={item.y} onChange={(v) => updateSlot(key, index, 'y', v)} min={-400} max={200} title="y" />
-                  <NumInput value={item.width} onChange={(v) => updateSlot(key, index, 'width', v)} min={1} max={100} title="width" />
-                  <NumInput value={item.height} onChange={(v) => updateSlot(key, index, 'height', v)} min={1} max={100} title="height" />
+                  <NumInput value={item.x} onChange={(v) => updateSlot(key, index, 'x', v)} title="x" />
+                  <NumInput value={item.y} onChange={(v) => updateSlot(key, index, 'y', v)} title="y" />
+                  <NumInput value={item.width} onChange={(v) => updateSlot(key, index, 'width', v)} title="width" />
+                  <NumInput value={item.height} onChange={(v) => updateSlot(key, index, 'height', v)} title="height" />
                 </div>
               ))
             : null
