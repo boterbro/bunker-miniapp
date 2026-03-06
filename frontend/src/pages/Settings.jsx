@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { getProfile, updateProfile, getOverdueTasks } from '../lib/api'
 
 export default function Settings() {
+  const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
   const [overdue, setOverdue] = useState([])
   const [loading, setLoading] = useState(true)
@@ -51,6 +52,18 @@ export default function Settings() {
       return created_at
     }
   }
+
+  useEffect(() => {
+    const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
+    if (!tg?.BackButton) return
+    tg.BackButton.show()
+    const handleBack = () => navigate('/tasks')
+    tg.BackButton.onClick(handleBack)
+    return () => {
+      if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
+      tg.BackButton.hide()
+    }
+  }, [navigate])
 
   if (loading) {
     return <div className="card">Загрузка...</div>

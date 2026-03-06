@@ -6,6 +6,9 @@ export function initTelegram() {
   const tg = window.Telegram.WebApp
   tg.ready()
   tg.expand()
+  if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes()
+  const bgColor = tg.themeParams?.bg_color || '#0d0d0d'
+  if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bgColor)
   if (tg.themeParams) {
     const p = tg.themeParams
     const root = document.documentElement

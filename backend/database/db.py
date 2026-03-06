@@ -69,6 +69,8 @@ class Database:
             cursor.execute('ALTER TABLE tasks ADD COLUMN remind_at TEXT')
         if 'is_important' not in task_cols:
             cursor.execute('ALTER TABLE tasks ADD COLUMN is_important INTEGER DEFAULT 0')
+        if 'coins_awarded' not in task_cols:
+            cursor.execute('ALTER TABLE tasks ADD COLUMN coins_awarded INTEGER DEFAULT 0')
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS subtasks (
                 id INTEGER PRIMARY KEY,
@@ -376,13 +378,18 @@ class Database:
     def complete_task(self, user_id: int, task_id: int) -> None:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute('SELECT status FROM tasks WHERE id = ? AND user_id = ?', (task_id, user_id))
+        cursor.execute(
+            'SELECT status, COALESCE(coins_awarded, 0) FROM tasks WHERE id = ? AND user_id = ?',
+            (task_id, user_id),
+        )
         row = cursor.fetchone()
         if not row or row[0] != 'active':
             conn.close()
             return
         cursor.execute('UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?', ('completed', task_id, user_id))
-        cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
+        if row[1] == 0:
+            cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
+            cursor.execute('UPDATE tasks SET coins_awarded = 1 WHERE id = ? AND user_id = ?', (task_id, user_id))
         conn.commit()
         conn.close()
 

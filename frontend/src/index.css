@@ -687,6 +687,22 @@ input, select {
 }
 .add-task-date-picker-day:hover { background: var(--border); }
 .add-task-date-picker-day.selected { background: var(--progress-fill); color: var(--bg); }
+.add-task-date-picker-viewport {
+  overflow: hidden;
+  width: 100%;
+}
+.add-task-date-picker-strip {
+  display: flex;
+  width: 300%;
+}
+.add-task-date-picker-strip-snap {
+  transition: transform 0.25s ease-out;
+}
+.add-task-date-picker-page {
+  flex: 0 0 33.333%;
+  min-width: 33.333%;
+  box-sizing: border-box;
+}
 .add-task-row-subtask {
   padding: 12px 14px;
   margin-bottom: 10px;

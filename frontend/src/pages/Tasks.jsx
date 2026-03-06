@@ -128,6 +128,13 @@ export default function Tasks() {
   const [newTaskDate, setNewTaskDate] = useState(selectedDate)
   const [showAddTaskDatePicker, setShowAddTaskDatePicker] = useState(false)
   const [pickerMonthOffset, setPickerMonthOffset] = useState(0)
+  const [pickerDragX, setPickerDragX] = useState(0)
+  const [pickerSnapTarget, setPickerSnapTarget] = useState(null)
+  const [pickerPageWidth, setPickerPageWidth] = useState(280)
+  const pickerTouchStart = useRef(null)
+  const pickerDragStarted = useRef(false)
+  const pickerViewportRef = useRef(null)
+  const pickerSnapDirectionRef = useRef(null)
   const [newTitle, setNewTitle] = useState('')
   const [newCategory, setNewCategory] = useState('')
   const [newSubtasks, setNewSubtasks] = useState([''])
@@ -378,6 +385,18 @@ export default function Tasks() {
     }
     return days
   }
+  function buildCalendarForYearMonth(year, month) {
+    const d = new Date(year, month, 1)
+    const day = d.getDay() === 0 ? 6 : d.getDay() - 1
+    d.setDate(d.getDate() - day)
+    const days = []
+    for (let i = 0; i < 42; i++) {
+      const x = new Date(d)
+      x.setDate(d.getDate() + i)
+      days.push(x)
+    }
+    return days
+  }
   const calendarDaysPrev = buildCalendarDays(monthOffset - 1)
   const calendarDays = buildCalendarDays(monthOffset)
   const calendarDaysNext = buildCalendarDays(monthOffset + 1)
@@ -422,31 +441,62 @@ export default function Tasks() {
     return () => clearTimeout(t)
   }, [calendarSnapTarget])
 
+  useEffect(() => {
+    if (!showAddTaskDatePicker) return
+    const el = pickerViewportRef.current
+    if (!el) return
+    const update = () => setPickerPageWidth(el.offsetWidth || 280)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [showAddTaskDatePicker])
+
+  useEffect(() => {
+    if (pickerSnapTarget === null) return
+    const t = setTimeout(() => {
+      if (pickerSnapDirectionRef.current === 'next') setPickerMonthOffset((o) => o + 1)
+      if (pickerSnapDirectionRef.current === 'prev') setPickerMonthOffset((o) => o - 1)
+      setPickerSnapTarget(null)
+      pickerSnapDirectionRef.current = null
+    }, 260)
+    return () => clearTimeout(t)
+  }, [pickerSnapTarget])
+
   const tgUser = typeof window !== 'undefined' ? window.Telegram?.WebApp?.initDataUnsafe?.user : null
   const avatarPhoto = tgUser?.photo_url
   const avatarLetter = (tgUser?.first_name || tgUser?.username || '?')[0].toUpperCase()
 
   const backButtonActionRef = useRef({ showAddTaskDatePicker, showAddModal, detailTask, showMatrix })
   backButtonActionRef.current = { showAddTaskDatePicker, showAddModal, detailTask, showMatrix }
+  const lastBackPressRef = useRef(0)
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
     if (!tg?.BackButton) return
-    const showBack = showAddModal || !!detailTask || showMatrix
-    if (showBack) {
-      tg.BackButton.show()
-      const handleBack = () => {
-        const a = backButtonActionRef.current
-        if (a.showAddTaskDatePicker) setShowAddTaskDatePicker(false)
-        else if (a.showAddModal) setShowAddModal(false)
-        else if (a.detailTask) setDetailTask(null)
-        else if (a.showMatrix) setShowMatrix(false)
+    tg.BackButton.show()
+    const handleBack = () => {
+      const a = backButtonActionRef.current
+      if (a.showAddTaskDatePicker) setShowAddTaskDatePicker(false)
+      else if (a.showAddModal) setShowAddModal(false)
+      else if (a.detailTask) setDetailTask(null)
+      else if (a.showMatrix) setShowMatrix(false)
+      else {
+        const now = Date.now()
+        if (now - lastBackPressRef.current < 2500) {
+          if (typeof tg.close === 'function') tg.close()
+        } else {
+          lastBackPressRef.current = now
+          if (typeof tg.showPopup === 'function') {
+            tg.showPopup({ title: '', message: 'Нажмите дважды для выхода' })
+          } else {
+            tg.showAlert('Нажмите дважды для выхода')
+          }
+        }
       }
-      tg.BackButton.onClick(handleBack)
-      return () => {
-        if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
-        tg.BackButton.hide()
-      }
-    } else {
+    }
+    tg.BackButton.onClick(handleBack)
+    return () => {
+      if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
   }, [showAddModal, !!detailTask, showMatrix, showAddTaskDatePicker])
@@ -641,7 +691,7 @@ export default function Tasks() {
       <div className="card island">
         {tasks.length === 0 ? (
           <>
-            <div className="empty-icon">🦆</div>
+            <div className="empty-icon">☠️</div>
             <div className="text-muted empty-text">На сегодня задач нет</div>
           </>
         ) : (
@@ -701,7 +751,7 @@ export default function Tasks() {
               className="add-task-input-main"
               autoFocus
             />
-            <div className="add-task-row add-task-row-tappable" onClick={() => setShowAddTaskDatePicker((v) => !v)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setShowAddTaskDatePicker((v) => !v)}>
+            <div className="add-task-row add-task-row-tappable" onClick={() => setShowAddTaskDatePicker((v) => { if (!v) { setPickerSnapTarget(null); setPickerDragX(0); } return !v; })} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setShowAddTaskDatePicker((v) => !v)}>
               <span className="add-task-row-label">Дата</span>
               <span className="add-task-row-value">
                 {(() => {
@@ -710,53 +760,102 @@ export default function Tasks() {
                 })()}
               </span>
             </div>
-            {showAddTaskDatePicker && (
-              <div className="add-task-date-picker-island card island">
-                <div className="add-task-date-picker-header">
-                  <button type="button" className="add-task-date-picker-arrow" onClick={(e) => { e.stopPropagation(); setPickerMonthOffset((o) => o - 1); }}>‹</button>
-                  <span className="add-task-date-picker-month">
-                    {(() => {
-                      const d = new Date((newTaskDate || selectedDate) + 'T12:00:00')
-                      d.setMonth(d.getMonth() + pickerMonthOffset)
-                      return `${d.getFullYear()}г. ${MONTHS[d.getMonth()]}`
-                    })()}
-                  </span>
-                  <button type="button" className="add-task-date-picker-arrow" onClick={(e) => { e.stopPropagation(); setPickerMonthOffset((o) => o + 1); }}>›</button>
+            {showAddTaskDatePicker && (() => {
+              const base = new Date((newTaskDate || selectedDate) + 'T12:00:00')
+              const by = base.getFullYear()
+              const bm = base.getMonth()
+              const pickerPrevDays = buildCalendarForYearMonth(by, bm + pickerMonthOffset - 1)
+              const pickerCurDays = buildCalendarForYearMonth(by, bm + pickerMonthOffset)
+              const pickerNextDays = buildCalendarForYearMonth(by, bm + pickerMonthOffset + 1)
+              const pickerBaseX = -pickerPageWidth
+              const pickerTransform = pickerSnapTarget !== null ? pickerSnapTarget : pickerBaseX + pickerDragX
+              const renderPickerDays = (days) =>
+                days.map((x) => {
+                  const key = formatDateKey(x)
+                  const isSelected = key === (newTaskDate || selectedDate)
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`add-task-date-picker-day ${isSelected ? 'selected' : ''}`}
+                      onClick={(e) => { e.stopPropagation(); setNewTaskDate(key); setShowAddTaskDatePicker(false); }}
+                    >
+                      {x.getDate()}
+                    </button>
+                  )
+                })
+              return (
+                <div className="add-task-date-picker-island card island">
+                  <div className="add-task-date-picker-header">
+                    <button type="button" className="add-task-date-picker-arrow" onClick={(e) => { e.stopPropagation(); setPickerMonthOffset((o) => o - 1); }}>‹</button>
+                    <span className="add-task-date-picker-month">
+                      {(() => {
+                        const d = new Date(by, bm + pickerMonthOffset, 1)
+                        return `${d.getFullYear()}г. ${MONTHS[d.getMonth()]}`
+                      })()}
+                    </span>
+                    <button type="button" className="add-task-date-picker-arrow" onClick={(e) => { e.stopPropagation(); setPickerMonthOffset((o) => o + 1); }}>›</button>
+                  </div>
+                  <div
+                    className="add-task-date-picker-viewport"
+                    ref={pickerViewportRef}
+                    onTouchStart={(e) => {
+                      const t = e.changedTouches[0]
+                      if (t) { pickerTouchStart.current = { x: t.clientX, y: t.clientY }; pickerDragStarted.current = false; setPickerDragX(0) }
+                    }}
+                    onTouchMove={(e) => {
+                      const t = e.changedTouches[0]
+                      if (!t || !pickerTouchStart.current) return
+                      const dx = t.clientX - pickerTouchStart.current.x
+                      const dy = t.clientY - pickerTouchStart.current.y
+                      if (!pickerDragStarted.current && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) pickerDragStarted.current = Math.abs(dx) > Math.abs(dy)
+                      if (pickerDragStarted.current) setPickerDragX(Math.max(-pickerPageWidth, Math.min(pickerPageWidth, dx)))
+                    }}
+                    onTouchEnd={(e) => {
+                      const t = e.changedTouches[0]
+                      if (!t || !pickerTouchStart.current) return
+                      const dx = t.clientX - pickerTouchStart.current.x
+                      const minSwipe = 50
+                      if (pickerDragStarted.current && dx < -minSwipe) {
+                        pickerSnapDirectionRef.current = 'next'
+                        setPickerSnapTarget(-2 * pickerPageWidth)
+                      } else if (pickerDragStarted.current && dx > minSwipe) {
+                        pickerSnapDirectionRef.current = 'prev'
+                        setPickerSnapTarget(0)
+                      } else {
+                        setPickerSnapTarget(pickerBaseX)
+                      }
+                      setPickerDragX(0)
+                      pickerTouchStart.current = null
+                    }}
+                  >
+                    <div
+                      className={`add-task-date-picker-strip${pickerSnapTarget !== null ? ' add-task-date-picker-strip-snap' : ''}`}
+                      style={{ transform: `translateX(${pickerTransform}px)` }}
+                    >
+                      <div className="add-task-date-picker-page">
+                        <div className="add-task-date-picker-grid">
+                          {WEEKDAYS.map((w) => <div key={`p-${w}`} className="add-task-date-picker-weekday">{w}</div>)}
+                          {renderPickerDays(pickerPrevDays)}
+                        </div>
+                      </div>
+                      <div className="add-task-date-picker-page">
+                        <div className="add-task-date-picker-grid">
+                          {WEEKDAYS.map((w) => <div key={w} className="add-task-date-picker-weekday">{w}</div>)}
+                          {renderPickerDays(pickerCurDays)}
+                        </div>
+                      </div>
+                      <div className="add-task-date-picker-page">
+                        <div className="add-task-date-picker-grid">
+                          {WEEKDAYS.map((w) => <div key={`n-${w}`} className="add-task-date-picker-weekday">{w}</div>)}
+                          {renderPickerDays(pickerNextDays)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <div className="add-task-date-picker-grid">
-                  {WEEKDAYS.map((w) => (
-                    <div key={w} className="add-task-date-picker-weekday">{w}</div>
-                  ))}
-                  {(() => {
-                    const d = new Date((newTaskDate || selectedDate) + 'T12:00:00')
-                    d.setMonth(d.getMonth() + pickerMonthOffset)
-                    d.setDate(1)
-                    const day = d.getDay() === 0 ? 6 : d.getDay() - 1
-                    d.setDate(d.getDate() - day)
-                    const days = []
-                    for (let i = 0; i < 42; i++) {
-                      const x = new Date(d)
-                      x.setDate(d.getDate() + i)
-                      days.push(x)
-                    }
-                    return days.map((x) => {
-                      const key = formatDateKey(x)
-                      const isSelected = key === (newTaskDate || selectedDate)
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          className={`add-task-date-picker-day ${isSelected ? 'selected' : ''}`}
-                          onClick={(e) => { e.stopPropagation(); setNewTaskDate(key); setShowAddTaskDatePicker(false); }}
-                        >
-                          {x.getDate()}
-                        </button>
-                      )
-                    })
-                  })()}
-                </div>
-              </div>
-            )}
+              )
+            })()}
             <div className="add-task-row add-task-row-category" onClick={() => categoryInputRef.current?.focus()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && categoryInputRef.current?.focus()}>
               <span className="add-task-row-label">Категория</span>
               <input

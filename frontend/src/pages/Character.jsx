@@ -58,14 +58,6 @@ export default function Character() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="card">
-        <div style={{ color: 'var(--tg-theme-hint-color)' }}>Загрузка...</div>
-      </div>
-    )
-  }
-
   return (
     <>
       <header style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
@@ -77,19 +69,19 @@ export default function Character() {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
           <div>
             <span style={{ color: 'var(--tg-theme-hint-color)' }}>❤ Здоровье</span>
-            <div style={{ fontSize: 20 }}>{character?.health ?? 0}/10</div>
+            <div style={{ fontSize: 20 }}>{loading ? '—' : (character?.health ?? 0)}/10</div>
           </div>
           <div>
             <span style={{ color: 'var(--tg-theme-hint-color)' }}>💰 Монеты</span>
-            <div style={{ fontSize: 20 }}>{character?.coins ?? 0}</div>
+            <div style={{ fontSize: 20 }}>{loading ? '—' : (character?.coins ?? 0)}</div>
           </div>
           <div>
             <span style={{ color: 'var(--tg-theme-hint-color)' }}>🍽 Голод</span>
-            <div style={{ fontSize: 20 }}>{character?.hunger ?? 0}/10</div>
+            <div style={{ fontSize: 20 }}>{loading ? '—' : (character?.hunger ?? 0)}/10</div>
           </div>
           <div>
             <span style={{ color: 'var(--tg-theme-hint-color)' }}>💧 Жажда</span>
-            <div style={{ fontSize: 20 }}>{character?.thirst ?? 0}/10</div>
+            <div style={{ fontSize: 20 }}>{loading ? '—' : (character?.thirst ?? 0)}/10</div>
           </div>
         </div>
       </div>
