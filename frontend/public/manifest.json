@@ -1,0 +1,17 @@
+{
+  "name": "Бункер — планировщик",
+  "short_name": "Бункер",
+  "description": "Планировщик задач в Telegram",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d0d0d",
+  "theme_color": "#0d0d0d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -308,12 +308,13 @@ export default function Tasks() {
       setAddError('Введите название задачи')
       return
     }
+    const deadline = selectedDate || todayKey()
     const subtasks = newSubtasks.map((s) => s.trim()).filter(Boolean)
     try {
       await createTask({
         title: newTitle.trim(),
         category: newCategory.trim(),
-        deadline: selectedDate,
+        deadline,
         subtasks,
       })
       setShowAddModal(false)
@@ -323,7 +324,11 @@ export default function Tasks() {
       refresh()
     } catch (e) {
       const msg = e.message || ''
-      setAddError(msg.includes('401') || msg.includes('Invalid') ? 'Откройте приложение из Telegram.' : msg)
+      if (msg.includes('401') || msg.includes('Invalid') || msg.includes('init')) {
+        setAddError('Не удалось сохранить. Откройте приложение из Telegram (кнопка бота) и проверьте, что на Railway в переменных указан тот же BOT_TOKEN, что и у бота.')
+      } else {
+        setAddError(msg || 'Ошибка при сохранении')
+      }
     }
   }
 

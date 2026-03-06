@@ -238,10 +238,13 @@ input, select {
 }
 .calendar-day-other { color: var(--text-dim); }
 .calendar-day-num { font-weight: 500; }
-.calendar-day-today .calendar-day-num {
-  border-radius: 999px;
+.calendar-day-today {
   border: 1px solid var(--accent);
-  padding: 0 6px;
+  background: transparent;
+}
+.calendar-day-today.calendar-day-selected {
+  border-color: var(--bg);
+  background: var(--progress-fill);
 }
 .calendar-day-count {
   font-size: 10px;
