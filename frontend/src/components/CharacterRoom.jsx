@@ -167,19 +167,19 @@ export default function CharacterRoom({
           </>
         )}
 
-        {/* Кровать — текстура */}
+        {/* Кровать — текстура: y 150–200, соотношение сторон сохранено (было 42/38) */}
         <RoomImage
           href={url('bed.png')}
           x={6}
-          y={118}
-          width={42}
-          height={38}
+          y={150}
+          width={55}
+          height={50}
           fallback={
             <g>
-              <rect x="6" y="118" width="42" height="38" rx="1" fill="#3a3530" stroke="#4a4540" strokeWidth="0.8" />
-              <rect x="8" y="120" width="38" height="34" fill="#5a4d3a" />
-              <line x1="12" y1="152" x2="12" y2="168" stroke="#454540" strokeWidth="1.5" />
-              <line x1="44" y1="152" x2="44" y2="168" stroke="#454540" strokeWidth="1.5" />
+              <rect x="6" y="150" width="55" height="50" rx="1" fill="#3a3530" stroke="#4a4540" strokeWidth="0.8" />
+              <rect x="8" y="152" width="51" height="46" fill="#5a4d3a" />
+              <line x1="12" y1="198" x2="12" y2="200" stroke="#454540" strokeWidth="1.5" />
+              <line x1="58" y1="198" x2="58" y2="200" stroke="#454540" strokeWidth="1.5" />
             </g>
           }
         />
