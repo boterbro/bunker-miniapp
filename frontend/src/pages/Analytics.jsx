@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { useLocation } from 'react-router-dom'
 import { getAnalyticsWeek, getAnalyticsDay, getTasksStats } from '../lib/api'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -16,6 +17,7 @@ function formatShortDate(dayStr) {
 }
 
 export default function Analytics() {
+  const location = useLocation()
   const [period, setPeriod] = useState('week') // 'week' | 'month'
   const [weekStats, setWeekStats] = useState({})
   const [monthStats, setMonthStats] = useState({})
@@ -23,11 +25,8 @@ export default function Analytics() {
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [selectedDay, setSelectedDay] = useState(null)
   const [dayDetail, setDayDetail] = useState(null)
-  useEffect(() => {
-    loadData()
-  }, [period])
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setLoading(true)
     try {
       if (period === 'week') {
@@ -49,7 +48,20 @@ export default function Analytics() {
       setLoadedOnce(true)
       setLoading(false)
     }
-  }
+  }, [period])
+
+  useEffect(() => {
+    loadData()
+  }, [loadData])
+
+  useEffect(() => {
+    if (location.pathname !== '/analytics') return
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadData()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [location.pathname, loadData])
 
   async function openDay(day) {
     setSelectedDay(day)

@@ -38,9 +38,17 @@ def week_stats(
     return {"stats": out}
 
 
+def _normalize_date(s: str | None) -> str:
+    """Привести к YYYY-MM-DD для сравнения."""
+    if not s:
+        return ""
+    return str(s).split("T")[0].split(" ")[0][:10]
+
+
 @router.get("/day")
 def day_detail(day: str, user_id: int = Depends(get_user_id)):
     """Детализация по одному дню: список задач (какие выполнены, какие нет)."""
     tasks = db.get_tasks_for_user(user_id)
-    day_tasks = [t for t in tasks if t["deadline"] == day]
+    day_norm = _normalize_date(day)
+    day_tasks = [t for t in tasks if _normalize_date(t.get("deadline")) == day_norm]
     return {"day": day, "tasks": day_tasks}

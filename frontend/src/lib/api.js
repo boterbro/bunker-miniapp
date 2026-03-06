@@ -143,3 +143,7 @@ export function useItem(itemId) {
 export function triggerEvent() {
   return api('/api/character/event', { method: 'POST' })
 }
+
+export function getCharacterHistory() {
+  return api('/api/character/history')
+}

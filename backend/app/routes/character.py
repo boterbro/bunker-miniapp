@@ -113,6 +113,7 @@ def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
     else:  # medkit
         db.change_health(user_id, 3)
     db.change_inventory(user_id, item_name, -1)
+    db.add_character_history(user_id, "use", f"Использовано: {item_name}")
     player = db.get_player(user_id)
     return {
         "ok": True,
@@ -148,6 +149,8 @@ def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Not enough coins")
     db.change_coins(user_id, -price)
     db.change_inventory(user_id, item_name, 1)
+    name_ru = next((it["name"] for it in SHOP_ITEMS if it["id"] == body.item_id), item_name)
+    db.add_character_history(user_id, "purchase", f"Куплено: {name_ru} (−{price} монет)")
     return {"ok": True, "item": item_name, "coins_left": coins - price}
 
 
@@ -186,6 +189,8 @@ def trigger_event(user_id: int = Depends(get_user_id)):
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
         }
+    event_name = event.get("name", "Событие")
+    db.add_character_history(user_id, "event", f"{event_name}: {text}")
     return {
         "event": {
             "id": event.get("id"),
@@ -197,6 +202,13 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         "text": text,
         "character": character,
     }
+
+
+@router.get("/history")
+def get_history(user_id: int = Depends(get_user_id)):
+    """История событий и покупок (чатыми сообщениями, старые сверху)."""
+    items = db.get_character_history(user_id)
+    return {"items": items}
 
 
 @router.get("/events/list")

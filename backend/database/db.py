@@ -81,6 +81,16 @@ class Database:
                 FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
             )
         ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS character_history (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES players(user_id)
+            )
+        ''')
         conn.commit()
         conn.close()
 
@@ -247,6 +257,30 @@ class Database:
         conn.commit()
         conn.close()
 
+    def add_character_history(self, user_id: int, kind: str, message: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT INTO character_history (user_id, kind, message) VALUES (?, ?, ?)',
+            (user_id, kind, message),
+        )
+        conn.commit()
+        conn.close()
+
+    def get_character_history(self, user_id: int, limit: int = 200) -> List[Dict[str, Any]]:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT id, kind, message, created_at FROM character_history WHERE user_id = ? ORDER BY id ASC LIMIT ?',
+            (user_id, limit),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [
+            {"id": r[0], "kind": r[1], "message": r[2], "created_at": r[3]}
+            for r in rows
+        ]
+
     def get_tasks_for_user(self, user_id: int) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -361,18 +395,21 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            '''SELECT deadline, status, COUNT(*) FROM tasks
-               WHERE user_id = ? AND deadline >= ? AND deadline <= ?
-               GROUP BY deadline, status''',
+            '''SELECT date(deadline) AS d, status, COUNT(*) FROM tasks
+               WHERE user_id = ? AND date(deadline) >= date(?) AND date(deadline) <= date(?)
+               GROUP BY d, status''',
             (user_id, date_from, date_to),
         )
         rows = cursor.fetchall()
         conn.close()
         by_date = defaultdict(lambda: {"total": 0, "completed": 0})
         for deadline, status, cnt in rows:
-            by_date[deadline]["total"] += cnt
+            key = (deadline or "")[:10] if deadline else ""
+            if not key:
+                continue
+            by_date[key]["total"] += cnt
             if status == "completed":
-                by_date[deadline]["completed"] += cnt
+                by_date[key]["completed"] += cnt
         return dict(by_date)
 
     def complete_task(self, user_id: int, task_id: int) -> None:

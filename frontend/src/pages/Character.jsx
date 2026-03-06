@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { getCharacter, getShop, buyItem, triggerEvent, useItem } from '../lib/api'
+import { useState, useEffect, useRef } from 'react'
+import { getCharacter, getShop, buyItem, triggerEvent, useItem, getCharacterHistory } from '../lib/api'
 
 const ITEM_EMOJI = {
   суп: '🥫',
@@ -14,6 +14,18 @@ const ITEM_EMOJI = {
 const USABLE_ITEMS = ['суп', 'вода', 'аптечка']
 const ITEM_ID_BY_NAME = { суп: 'soup', вода: 'water', аптечка: 'medkit' }
 
+function formatHistoryTime(createdAt) {
+  if (!createdAt) return ''
+  const d = new Date(createdAt)
+  if (isNaN(d.getTime())) return ''
+  const now = new Date()
+  const sameDay = d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
+  if (sameDay) {
+    return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  }
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
 export default function Character() {
   const [character, setCharacter] = useState(null)
   const [shop, setShop] = useState([])
@@ -24,6 +36,10 @@ export default function Character() {
   const [eventLoading, setEventLoading] = useState(false)
   const [buyLoading, setBuyLoading] = useState(null)
   const [useLoading, setUseLoading] = useState(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const [historyItems, setHistoryItems] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const historyScrollRef = useRef(null)
   useEffect(() => {
     load()
   }, [])
@@ -82,11 +98,27 @@ export default function Character() {
   }
 
   useEffect(() => {
+    if (!showHistory) return
+    setHistoryLoading(true)
+    getCharacterHistory()
+      .then((res) => setHistoryItems(res.items || []))
+      .catch(() => setHistoryItems([]))
+      .finally(() => setHistoryLoading(false))
+  }, [showHistory])
+
+  useEffect(() => {
+    if (showHistory && historyItems.length > 0 && historyScrollRef.current) {
+      historyScrollRef.current.scrollTop = historyScrollRef.current.scrollHeight
+    }
+  }, [showHistory, historyItems.length])
+
+  useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
     if (!tg?.BackButton) return
     tg.BackButton.show()
     const handleBack = () => {
-      if (showShop) setShowShop(false)
+      if (showHistory) setShowHistory(false)
+      else if (showShop) setShowShop(false)
       else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
       else if (typeof tg.close === 'function') tg.close()
@@ -96,7 +128,7 @@ export default function Character() {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showShop, inventoryExpanded, eventResult])
+  }, [showHistory, showShop, inventoryExpanded, eventResult])
 
   const inventory = character?.inventory || []
   const inventoryCount = inventory.reduce((s, it) => s + (it.quantity || 0), 0)
@@ -105,6 +137,18 @@ export default function Character() {
     <>
       <header className="character-header">
         <span style={{ fontSize: 18 }}>Персонаж</span>
+        <button
+          type="button"
+          className="character-header-history-btn"
+          onClick={() => setShowHistory(true)}
+          aria-label="История"
+        >
+          <svg className="character-history-icon" viewBox="0 0 24 24" aria-hidden>
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
+            <path d="M12 6v6l4 2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="4 3" />
+          </svg>
+        </button>
       </header>
 
       <div className="card island character-stats-island">
@@ -175,6 +219,35 @@ export default function Character() {
           </h4>
           <p className="character-event-text">{eventResult.text}</p>
           <button type="button" className="character-btn character-btn-secondary" onClick={() => setEventResult(null)}>Закрыть</button>
+        </div>
+      )}
+
+      {showHistory && (
+        <div className="character-history-fullscreen">
+          <header className="character-history-header">
+            <span className="character-history-title">История</span>
+            <button type="button" className="character-history-close" onClick={() => setShowHistory(false)} aria-label="Закрыть">✕</button>
+          </header>
+          <div className="character-history-scroll" ref={historyScrollRef}>
+            {historyLoading ? (
+              <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
+            ) : historyItems.length === 0 ? (
+              <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
+            ) : (
+              <div className="character-history-messages">
+                {historyItems.map((it) => (
+                  <div key={it.id} className={`character-history-bubble character-history-bubble-${it.kind}`}>
+                    <span className="character-history-bubble-text">{it.message}</span>
+                    {it.created_at && (
+                      <span className="character-history-bubble-time">
+                        {formatHistoryTime(it.created_at)}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
