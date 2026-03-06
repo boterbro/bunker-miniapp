@@ -2,7 +2,8 @@
  * API-клиент для Mini App. Все запросы отправляют initData в заголовке.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const RAW_API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_BASE = RAW_API_BASE.replace(/\/+$/, '') // без слэша в конце, чтобы не было двойного слэша в пути
 
 function getInitData() {
   if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
@@ -34,9 +35,10 @@ export async function api(path, options = {}) {
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
     if (typeof msg !== 'string' || !msg) {
       if (res.status === 401) msg = 'Не авторизован. Откройте приложение из Telegram и проверьте BOT_TOKEN на сервере.'
+      else if (res.status === 404) msg = `Маршрут не найден (404). Проверьте VITE_API_URL: должен быть URL бэкенда без слэша в конце, например ${API_BASE}.`
       else msg = msg || res.statusText || `Ошибка ${res.status}`
     }
-    console.error('[API]', res.status, path, err)
+    console.error('[API]', res.status, `${API_BASE}${path}`, err)
     throw new Error(msg)
   }
   return res.json()
