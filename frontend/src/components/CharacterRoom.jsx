@@ -1,8 +1,8 @@
 /**
  * Комната-бункер (2D, пиксельный минимализм): без окна.
- * Слева: карта, кровать вдоль стены на полу. Центр: щиток, противогаз слева от щитка;
- * стол — фонарик на столе, ремкомплект на столе (не на полу); под столом мышеловка.
- * Справа: стеллаж. Всё с простыми пиксельными текстурами.
+ * Слева: кровать (короче, шире) в левом нижнем углу. Центр: щиток, противогаз ниже;
+ * стол ниже — фонарик, ремкомплект на столе; под столом мышеловка. Справа: стеллаж ниже.
+ * Текстуры покрупнее; предметы опущены от стены.
  */
 import { useMemo, useState, useEffect } from 'react'
 
@@ -25,7 +25,7 @@ function getTimeOfDaySlot() {
 }
 
 const POSITIONS = [
-  { x: 38, y: 142, scale: 0.85 },
+  { x: 28, y: 142, scale: 0.85 },
   { x: 188, y: 148, scale: 1 },
   { x: 268, y: 144, scale: 0.95 },
   { x: 118, y: 146, scale: 0.95 },
@@ -65,39 +65,28 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
             <stop offset="0%" stopColor="#3d3528" />
             <stop offset="100%" stopColor="#352d22" />
           </linearGradient>
-          {/* Пиксельная текстура стены — кирпичики */}
-          <pattern id="wall-brick" patternUnits="userSpaceOnUse" width="8" height="6">
-            <rect width="8" height="6" fill="none" stroke="#3a3528" strokeWidth="0.5" />
+          {/* Крупные пиксельные текстуры */}
+          <pattern id="wall-brick" patternUnits="userSpaceOnUse" width="16" height="12">
+            <rect width="16" height="12" fill="none" stroke="#3a3528" strokeWidth="1" />
           </pattern>
-          {/* Пол — плитки */}
-          <pattern id="floor-pixel" patternUnits="userSpaceOnUse" width="8" height="8">
-            <rect width="8" height="8" fill="#2a2825" />
-            <rect x="0" y="0" width="8" height="8" fill="none" stroke="#252220" strokeWidth="0.4" />
+          <pattern id="floor-pixel" patternUnits="userSpaceOnUse" width="16" height="16">
+            <rect width="16" height="16" fill="#2a2825" />
+            <rect x="0" y="0" width="16" height="16" fill="none" stroke="#252220" strokeWidth="0.8" />
           </pattern>
-          {/* Стол — дерево */}
-          <pattern id="table-wood" patternUnits="userSpaceOnUse" width="4" height="4">
-            <line x1="0" y1="0" x2="4" y2="4" stroke="#2a2822" strokeWidth="0.4" />
-            <line x1="2" y1="0" x2="4" y2="2" stroke="#322e28" strokeWidth="0.3" />
+          <pattern id="table-wood" patternUnits="userSpaceOnUse" width="8" height="8">
+            <line x1="0" y1="0" x2="8" y2="8" stroke="#2a2822" strokeWidth="0.6" />
+            <line x1="4" y1="0" x2="8" y2="4" stroke="#322e28" strokeWidth="0.5" />
           </pattern>
-          {/* Матрас — полоски */}
-          <pattern id="mattress-stripe" patternUnits="userSpaceOnUse" width="4" height="2">
-            <rect width="4" height="2" fill="#5c4a3a" />
-            <line x1="0" y1="1" x2="4" y2="1" stroke="#4a3d30" strokeWidth="0.3" />
+          <pattern id="mattress-stripe" patternUnits="userSpaceOnUse" width="8" height="4">
+            <rect width="8" height="4" fill="#5c4a3a" />
+            <line x1="0" y1="2" x2="8" y2="2" stroke="#4a3d30" strokeWidth="0.5" />
           </pattern>
-          {/* Стеллаж — доски */}
-          <pattern id="shelf-board" patternUnits="userSpaceOnUse" width="6" height="2">
-            <rect width="6" height="2" fill="#2a2520" />
-            <line x1="0" y1="1" x2="6" y2="1" stroke="#352d22" strokeWidth="0.3" />
+          <pattern id="shelf-board" patternUnits="userSpaceOnUse" width="12" height="4">
+            <rect width="12" height="4" fill="#2a2520" />
+            <line x1="0" y1="2" x2="12" y2="2" stroke="#352d22" strokeWidth="0.5" />
           </pattern>
-          {/* Карта — сетка */}
-          <pattern id="map-grid" patternUnits="userSpaceOnUse" width="8" height="8">
-            <rect width="8" height="8" fill="#2a3540" />
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#3a4550" strokeWidth="0.4" />
-            <line x1="0" y1="0" x2="8" y2="0" stroke="#3a4550" strokeWidth="0.4" />
-          </pattern>
-          {/* Щиток — вентиляция */}
-          <pattern id="panel-vent" patternUnits="userSpaceOnUse" width="4" height="2">
-            <line x1="0" y1="1" x2="4" y2="1" stroke="#252520" strokeWidth="0.5" />
+          <pattern id="panel-vent" patternUnits="userSpaceOnUse" width="8" height="4">
+            <line x1="0" y1="2" x2="8" y2="2" stroke="#252520" strokeWidth="0.8" />
           </pattern>
         </defs>
 
@@ -120,32 +109,26 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
         {/* Пол */}
         <rect x="0" y="152" width="380" height="48" fill="url(#floor-pixel)" />
 
-        {/* === ЛЕВАЯ ЧАСТЬ: карта, кровать вдоль стены на полу (вертикально) === */}
-        <rect x="12" y="24" width="72" height="48" fill="url(#map-grid)" stroke="#3a4550" strokeWidth="1" />
-        <rect x="14" y="26" width="4" height="4" fill="#3a5560" />
-        <rect x="38" y="30" width="6" height="6" fill="#354a50" />
-        <rect x="62" y="40" width="5" height="5" fill="#3a5058" />
+        {/* === ЛЕВАЯ ЧАСТЬ: кровать короче, шире, в левый нижний угол === */}
+        <rect x="8" y="120" width="38" height="34" rx="1" fill="#3a3530" stroke="#4a4540" strokeWidth="1" />
+        <rect x="10" y="122" width="34" height="30" fill="url(#mattress-stripe)" rx="1" />
+        <rect x="10" y="122" width="34" height="8" fill="#6b5845" rx="0.5" />
+        <rect x="10" y="144" width="34" height="8" fill="#524535" rx="0.5" />
 
-        {/* Кровать вертикально у стены, на полу */}
-        <rect x="18" y="78" width="22" height="72" rx="1" fill="#3a3530" stroke="#4a4540" strokeWidth="1" />
-        <rect x="20" y="80" width="18" height="68" fill="url(#mattress-stripe)" rx="1" />
-        <rect x="20" y="80" width="18" height="12" fill="#6b5845" rx="0.5" />
-        <rect x="20" y="134" width="18" height="12" fill="#524535" rx="0.5" />
-
-        {/* === ЦЕНТР: щиток, противогаз слева от щитка === */}
-        <rect x="168" y="36" width="44" height="52" fill="#353530" stroke="#454540" strokeWidth="1" />
-        <rect x="170" y="38" width="40" height="48" fill="url(#panel-vent)" opacity="0.8" />
-        <line x1="172" y1="44" x2="208" y2="44" stroke="#252520" strokeWidth="1" />
-        <line x1="172" y1="52" x2="208" y2="52" stroke="#252520" strokeWidth="1" />
+        {/* === ЦЕНТР: щиток ниже, противогаз ниже === */}
+        <rect x="168" y="52" width="44" height="52" fill="#353530" stroke="#454540" strokeWidth="1" />
+        <rect x="170" y="54" width="40" height="48" fill="url(#panel-vent)" opacity="0.8" />
         <line x1="172" y1="60" x2="208" y2="60" stroke="#252520" strokeWidth="1" />
-        <line x1="188" y1="36" x2="188" y2="88" stroke="#454540" strokeWidth="2" />
-        <line x1="192" y1="36" x2="192" y2="88" stroke="#454540" strokeWidth="2" />
-        <rect x="176" y="26" width="4" height="12" fill="#252220" />
-        <rect x="200" y="26" width="4" height="12" fill="#252220" />
-        <rect x="188" y="88" width="4" height="10" fill="#252220" />
+        <line x1="172" y1="68" x2="208" y2="68" stroke="#252520" strokeWidth="1" />
+        <line x1="172" y1="76" x2="208" y2="76" stroke="#252520" strokeWidth="1" />
+        <line x1="188" y1="52" x2="188" y2="104" stroke="#454540" strokeWidth="2" />
+        <line x1="192" y1="52" x2="192" y2="104" stroke="#454540" strokeWidth="2" />
+        <rect x="176" y="42" width="4" height="12" fill="#252220" />
+        <rect x="200" y="42" width="4" height="12" fill="#252220" />
+        <rect x="188" y="104" width="4" height="10" fill="#252220" />
 
         {hasGasmask && (
-          <g transform="translate(128, 58)">
+          <g transform="translate(128, 82)">
             <ellipse cx="0" cy="0" rx="14" ry="10" fill="#3a3835" stroke="#4a4845" strokeWidth="1" />
             <ellipse cx="0" cy="2" rx="8" ry="5" fill="#252320" />
             <circle cx="0" cy="0" r="4" fill="#1a1816" />
@@ -153,16 +136,16 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
           </g>
         )}
 
-        {/* Стол с текстурой */}
-        <rect x="158" y="128" width="64" height="28" rx="1" fill="#3a3835" stroke="#4a4845" strokeWidth="1" />
-        <rect x="160" y="130" width="60" height="24" fill="url(#table-wood)" />
-        <rect x="160" y="130" width="60" height="4" fill="#32302c" />
-        <line x1="168" y1="156" x2="168" y2="172" stroke="#454540" strokeWidth="2" />
-        <line x1="212" y1="156" x2="212" y2="172" stroke="#454540" strokeWidth="2" />
+        {/* Стол ниже */}
+        <rect x="158" y="138" width="64" height="28" rx="1" fill="#3a3835" stroke="#4a4845" strokeWidth="1" />
+        <rect x="160" y="140" width="60" height="24" fill="url(#table-wood)" />
+        <rect x="160" y="140" width="60" height="4" fill="#32302c" />
+        <line x1="168" y1="166" x2="168" y2="172" stroke="#454540" strokeWidth="2" />
+        <line x1="212" y1="166" x2="212" y2="172" stroke="#454540" strokeWidth="2" />
 
         {/* Фонарик на столе */}
         {hasFlashlight && (
-          <g transform="translate(172, 132)">
+          <g transform="translate(172, 142)">
             <rect x="0" y="6" width="22" height="8" rx="1" fill="#252520" stroke="#353530" strokeWidth="0.5" />
             <rect x="2" y="8" width="2" height="4" fill="#1a1a1a" />
             <circle cx="11" cy="4" r="3" fill="#333230" />
@@ -170,9 +153,9 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
           </g>
         )}
 
-        {/* Ремкомплект на столе (слева, не на полу) */}
+        {/* Ремкомплект на столе */}
         {hasToolkit && (
-          <g transform="translate(218, 134)">
+          <g transform="translate(218, 144)">
             <rect x="0" y="0" width="24" height="12" rx="1" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
             <rect x="2" y="2" width="4" height="8" fill="#2a2a28" />
             <rect x="8" y="2" width="4" height="8" fill="#2a2a28" />
@@ -180,9 +163,9 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
           </g>
         )}
 
-        {/* Мышеловка под столом (там где был фонарик — левее) */}
+        {/* Мышеловка под столом */}
         {hasTrap && (
-          <g transform="translate(168, 158)">
+          <g transform="translate(168, 168)">
             <rect x="0" y="0" width="18" height="10" rx="1" fill="#3d3828" stroke="#4a4535" strokeWidth="0.5" />
             <rect x="2" y="2" width="4" height="6" fill="#2a2520" />
             <line x1="9" y1="5" x2="16" y2="5" stroke="#5a5240" strokeWidth="0.8" />
@@ -190,15 +173,15 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
           </g>
         )}
 
-        {/* === ПРАВАЯ ЧАСТЬ: стеллаж с текстурами === */}
-        <rect x="268" y="32" width="100" height="118" fill="#2a2520" stroke="#3a3530" strokeWidth="1" />
-        <rect x="268" y="32" width="100" height="118" fill="url(#shelf-board)" opacity="0.5" />
-        <line x1="268" y1="58" x2="368" y2="58" stroke="#3a3530" strokeWidth="1" />
-        <line x1="268" y1="88" x2="368" y2="88" stroke="#3a3530" strokeWidth="1" />
-        <line x1="268" y1="118" x2="368" y2="118" stroke="#3a3530" strokeWidth="1" />
+        {/* === ПРАВАЯ ЧАСТЬ: стеллаж ниже === */}
+        <rect x="268" y="48" width="100" height="104" fill="#2a2520" stroke="#3a3530" strokeWidth="1" />
+        <rect x="268" y="48" width="100" height="104" fill="url(#shelf-board)" opacity="0.5" />
+        <line x1="268" y1="74" x2="368" y2="74" stroke="#3a3530" strokeWidth="1" />
+        <line x1="268" y1="104" x2="368" y2="104" stroke="#3a3530" strokeWidth="1" />
+        <line x1="268" y1="134" x2="368" y2="134" stroke="#3a3530" strokeWidth="1" />
 
         {soup > 0 && (
-          <g transform="translate(278, 38)">
+          <g transform="translate(278, 54)">
             {[0, 1, 2, 3, 4, 5].slice(0, soup).map((i) => (
               <g key={i} transform={`translate(${i * 14}, 0)`}>
                 <rect x="0" y="0" width="10" height="14" rx="1" fill={i % 2 ? "#8b4513" : "#a52a2a"} stroke="#5a3010" strokeWidth="0.5" />
@@ -209,7 +192,7 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
         )}
 
         {water > 0 && (
-          <g transform="translate(278, 68)">
+          <g transform="translate(278, 84)">
             {[0, 1, 2, 3, 4, 5, 6, 7].slice(0, water).map((i) => (
               <g key={i} transform={`translate(${i * 11}, 0)`}>
                 <ellipse cx="5" cy="8" rx="4" ry="10" fill="#2a4a6a" stroke="#1a3a5a" strokeWidth="0.5" />
@@ -220,20 +203,20 @@ export default function CharacterRoom({ inventory = [], className = '' }) {
         )}
 
         {hasMedkit && (
-          <g transform="translate(318, 92)">
+          <g transform="translate(318, 108)">
             <rect x="0" y="0" width="22" height="14" rx="1" fill="#4a2a2a" stroke="#5a3a3a" strokeWidth="0.5" />
             <rect x="4" y="3" width="4" height="4" fill="#3a2020" />
             <rect x="14" y="3" width="4" height="4" fill="#3a2020" />
           </g>
         )}
 
-        <rect x="274" y="124" width="42" height="22" rx="1" fill="#3d3528" stroke="#4a4235" strokeWidth="0.5" />
-        <rect x="274" y="126" width="42" height="4" fill="#352d22" />
-        <rect x="322" y="124" width="42" height="22" rx="1" fill="#3d3528" stroke="#4a4235" strokeWidth="0.5" />
-        <rect x="322" y="126" width="42" height="4" fill="#352d22" />
-        <line x1="294" y1="124" x2="294" y2="146" stroke="#352d22" strokeWidth="0.5" />
-        <rect x="286" y="132" width="4" height="4" rx="0.5" fill="#2a2520" />
-        <rect x="334" y="132" width="4" height="4" rx="0.5" fill="#2a2520" />
+        <rect x="274" y="136" width="42" height="16" rx="1" fill="#3d3528" stroke="#4a4235" strokeWidth="0.5" />
+        <rect x="274" y="138" width="42" height="4" fill="#352d22" />
+        <rect x="322" y="136" width="42" height="16" rx="1" fill="#3d3528" stroke="#4a4235" strokeWidth="0.5" />
+        <rect x="322" y="138" width="42" height="4" fill="#352d22" />
+        <line x1="294" y1="136" x2="294" y2="152" stroke="#352d22" strokeWidth="0.5" />
+        <rect x="286" y="142" width="4" height="4" rx="0.5" fill="#2a2520" />
+        <rect x="334" y="142" width="4" height="4" rx="0.5" fill="#2a2520" />
 
         {/* Персонаж; без окна (бункер) — днём просто стоит */}
         <g transform={`translate(${pos.x}, ${pos.y}) scale(${pos.scale})`}>
