@@ -24,6 +24,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"hunger": -1, "thirst": -1},
         "death_flavor": "",
+        "base_weight": 12,
     },
     {
         "id": 2,
@@ -41,6 +42,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"hunger": -2, "soup": -1},
         "death_flavor": "",
+        "base_weight": 11,
     },
     {
         "id": 3,
@@ -58,6 +60,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"thirst": -2, "water": -1},
         "death_flavor": "",
+        "base_weight": 11,
     },
     {
         "id": 4,
@@ -76,6 +79,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"health": -1},
         "death_flavor": "В темноте ты так лихо споткнулся о коробку, что бункер решил: с него хватит. Электричество включили — тебя уже нет.",
+        "base_weight": 10,
     },
     {
         "id": 5,
@@ -91,8 +95,9 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
             "В дальнем коридоре снова пошла плесень, но ты вовремя надел противогаз. "
             "Быстро всё обработал и вернулся, не чувствуя последствий для здоровья."
         ),
-        "consequences": {"health": -2},
+        "consequences": {"health": -1},
         "death_flavor": "Плесень оказалась упрямее: ты её отскрёб, а она тебя. Ничья, но со счётом в её пользу.",
+        "base_weight": 9,
     },
     {
         "id": 6,
@@ -110,6 +115,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"health": -2},
         "death_flavor": "Воздух был настолько тяжёлым, что ты буквально не смог его поднять. Вентиляция победила.",
+        "base_weight": 9,
     },
     {
         "id": 7,
@@ -125,8 +131,9 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
             "Счётчик Гейгера защелкал, но ты заранее подготовил противогаз и плотно "
             "закрыл все щели. Повышенный фон не успел тебе навредить."
         ),
-        "consequences": {"health": -3},
+        "consequences": {"health": -1},
         "death_flavor": "Счётчик Гейгера отщёлкал тебе серенаду. Ты не выдержал и лёг отдохнуть. Навсегда.",
+        "base_weight": 8,
     },
     {
         "id": 8,
@@ -144,6 +151,7 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"hunger": -3, "health": -2, "soup": -2},
         "death_flavor": "Обвал был не тот, что сверху — обвалился ты. Пыль в сторону, ты в нокаут. Завалы разбирать будет уже некому.",
+        "base_weight": 7,
     },
     {
         "id": 9,
@@ -159,8 +167,9 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
             "По коридору пополз химический запах, но ты успел надеть противогаз и "
             "перекрыть вентиляцию. Запах быстро развеялся, не оставив следов."
         ),
-        "consequences": {"health": -4},
+        "consequences": {"health": -2},
         "death_flavor": "Химия оказалась сильнее. Ты искал источник запаха — источник нашёл тебя первым.",
+        "base_weight": 6,
     },
     {
         "id": 10,
@@ -180,37 +189,133 @@ EVENTS_CONFIG: List[Dict[str, Any]] = [
         ),
         "consequences": {"health": -5, "hunger": -3, "thirst": -3, "soup": -3, "water": -2},
         "death_flavor": "Система жизнеобеспечения выжила. Ты — нет. Ирония в том, что ты как раз её и обеспечивал.",
+        "base_weight": 1,
+    },
+    {
+        "id": 11,
+        "name": "Найден тайник",
+        "short": "Спрятанные припасы",
+        "description": (
+            "За сдвинутым шкафом ты нашёл старую нишу: кто‑то когда‑то спрятал там "
+            "небольшой запас монет. Сейчас это твой маленький праздник."
+        ),
+        "required_item": None,
+        "avoid_text": "",
+        "consequences": {"coins": 15},
+        "death_flavor": "",
+        "base_weight": 0.5,
+    },
+    {
+        "id": 12,
+        "name": "Удачная торговля",
+        "short": "Обмен с соседним сектором",
+        "description": (
+            "По рации удалось выйти на соседний сектор. Они согласились обменять "
+            "лишние детали на твои инструменты — и в придачу подкинули монет. Редкая удача."
+        ),
+        "required_item": None,
+        "avoid_text": "",
+        "consequences": {"coins": 30},
+        "death_flavor": "",
+        "base_weight": 0.5,
+    },
+    {
+        "id": 13,
+        "name": "Затопление",
+        "short": "Вода хлещет из трубы",
+        "description": (
+            "Труба в подсобке лопнула, и вода хлещет на пол. Ты в панике перекрывал вентили "
+            "и вычерпывал воду вёдрами. Часть запасов намокла, сам выбился из сил и простудился."
+        ),
+        "required_item": "ремкомплект",
+        "avoid_text": (
+            "Труба хлынула, но ремкомплект был под рукой. Ты быстро поставил заплату "
+            "и перекрыл участок. Запасы и здоровье в порядке."
+        ),
+        "consequences": {"health": -2, "hunger": -1, "soup": -2, "water": -2},
+        "death_flavor": "Вода поднялась до пояса. Ты так и остался стоять в холодной темноте — бункер принял тебя в последний раз.",
+        "base_weight": 4,
+    },
+    {
+        "id": 14,
+        "name": "Отравление",
+        "short": "Испорченная еда",
+        "description": (
+            "Консервы из старой партии оказались с браком. Ночью тебя скрутило: рвота, "
+            "слабость, обезвоживание. Часть запасов пришлось выбросить, здоровье подорвано."
+        ),
+        "required_item": "аптечка",
+        "avoid_text": (
+            "Ты почувствовал неладное после ужина и вовремя принял меры из аптечки. "
+            "Отравление удалось снять в зачатке, запасы не пострадали."
+        ),
+        "consequences": {"health": -3, "hunger": -2, "thirst": -2, "soup": -3},
+        "death_flavor": "Консервы оказались сильнее. Ты отдал им всё — и ужин, и жизнь.",
+        "base_weight": 3,
+    },
+    {
+        "id": 15,
+        "name": "Пожар в электрощитовой",
+        "short": "Искры и дым",
+        "description": (
+            "В электрощитовой вспыхнула проводка. Ты тушил огонь в дыму без маски, "
+            "обжёг руки и наглотался гари. Часть оборудования сгорела, запасы воды ушли на тушение."
+        ),
+        "required_item": "противогаз",
+        "avoid_text": (
+            "Противогаз спас тебя в задымлённой щитовой. Ты потушил очаг и перекрыл "
+            "повреждённый участок. Потери минимальны."
+        ),
+        "consequences": {"health": -5, "thirst": -3, "water": -3},
+        "death_flavor": "Дым съел твои лёгкие раньше, чем огонь успел добраться до тела. Щитовая стала последним кадром.",
+        "base_weight": 1,
     },
 ]
 
 
+def _get_default_weights() -> Dict[int, float]:
+    """Базовые веса по id (от лёгкого к сложному; сложные и положительные — низкий шанс)."""
+    return {ev["id"]: float(ev.get("base_weight", 1.0)) for ev in EVENTS_CONFIG}
+
+
 def get_event_chances(user_id: int | None = None) -> List[tuple]:
-    """Список (название события, шанс в %). Последнее выпавшее — вес 0.3."""
-    weights = [1.0] * len(EVENTS_CONFIG)
-    if user_id is not None:
-        last_id = db.get_last_event_id(user_id)
-        if last_id is not None:
-            for i, ev in enumerate(EVENTS_CONFIG):
-                if ev.get("id") == last_id:
-                    weights[i] = 0.3
-                    break
-    total = sum(weights)
-    return [(ev["name"], round(100 * w / total, 1)) for ev, w in zip(EVENTS_CONFIG, weights)]
+    """Список (название события, шанс в %). Динамические шансы или дефолт."""
+    default = _get_default_weights()
+    if user_id is None:
+        total = sum(default.values())
+        return [(ev["name"], round(100 * default.get(ev["id"], 1) / total, 1)) for ev in EVENTS_CONFIG]
+    chances = db.get_event_chances_dict(user_id, default)
+    return [(ev["name"], round(chances.get(ev["id"], 0), 1)) for ev in EVENTS_CONFIG]
 
 
 def select_event(user_id: int | None = None) -> Dict[str, Any]:
-    """Выбор события с весами; сохраняем last_event_id."""
-    weights = [1.0] * len(EVENTS_CONFIG)
-    if user_id is not None:
-        last_id = db.get_last_event_id(user_id)
-        if last_id is not None:
-            for i, ev in enumerate(EVENTS_CONFIG):
-                if ev.get("id") == last_id:
-                    weights[i] = 0.3
-                    break
+    """Выбор события по динамическим шансам. После выпадения: у выпавшего −80%, равномерно + всем."""
+    default = _get_default_weights()
+    if user_id is None:
+        total = sum(default.values())
+        weights = [default.get(ev["id"], 1.0) for ev in EVENTS_CONFIG]
+        chosen = random.choices(EVENTS_CONFIG, weights=weights, k=1)[0]
+        return chosen
+    chances = db.get_event_chances_dict(user_id, default)
+    weights = [max(0.01, chances.get(ev["id"], 0)) for ev in EVENTS_CONFIG]
+    total = sum(weights)
+    if total <= 0:
+        weights = [default.get(ev["id"], 1.0) for ev in EVENTS_CONFIG]
+        total = sum(weights)
     chosen = random.choices(EVENTS_CONFIG, weights=weights, k=1)[0]
-    if user_id is not None:
-        db.set_last_event_id(user_id, chosen.get("id"))
+    chosen_id = chosen["id"]
+    N = len(EVENTS_CONFIG)
+    old_chance = chances.get(chosen_id, 0)
+    cut = old_chance * 0.8
+    bonus = cut / N
+    new_chances = {eid: round(chances.get(eid, 0) + bonus, 4) for eid in chances}
+    new_chances[chosen_id] = round(old_chance * 0.2 + bonus, 4)
+    for ev in EVENTS_CONFIG:
+        eid = ev["id"]
+        if eid not in new_chances:
+            new_chances[eid] = round(bonus, 4)
+    db.set_event_chances(user_id, new_chances)
+    db.set_last_event_id(user_id, chosen_id)
     return chosen
 
 
@@ -233,4 +338,6 @@ def apply_event_to_player(user_id: int, event: Dict[str, Any]) -> str:
         db.change_inventory(user_id, "суп", cons["soup"])
     if "water" in cons:
         db.change_inventory(user_id, "вода", cons["water"])
+    if "coins" in cons:
+        db.change_coins(user_id, cons["coins"])
     return "applied"

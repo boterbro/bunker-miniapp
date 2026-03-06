@@ -71,6 +71,8 @@ class Database:
             cursor.execute('ALTER TABLE tasks ADD COLUMN is_important INTEGER DEFAULT 0')
         if 'coins_awarded' not in task_cols:
             cursor.execute('ALTER TABLE tasks ADD COLUMN coins_awarded INTEGER DEFAULT 0')
+        if 'completed_at' not in task_cols:
+            cursor.execute('ALTER TABLE tasks ADD COLUMN completed_at TEXT')
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS subtasks (
                 id INTEGER PRIMARY KEY,
@@ -88,6 +90,15 @@ class Database:
                 kind TEXT NOT NULL,
                 message TEXT NOT NULL,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES players(user_id)
+            )
+        ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS event_chances (
+                user_id INTEGER NOT NULL,
+                event_id INTEGER NOT NULL,
+                chance REAL NOT NULL,
+                PRIMARY KEY (user_id, event_id),
                 FOREIGN KEY (user_id) REFERENCES players(user_id)
             )
         ''')
@@ -412,11 +423,26 @@ class Database:
                 by_date[key]["completed"] += cnt
         return dict(by_date)
 
+    def get_completion_counts_by_dates(self, user_id: int, date_from: str, date_to: str) -> Dict[str, int]:
+        """По дням: сколько задач было впервые отмечено выполненными (по completed_at). Повторные выполнение после отмены не учитываются."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''SELECT date(completed_at) AS d, COUNT(*) FROM tasks
+               WHERE user_id = ? AND completed_at IS NOT NULL
+               AND date(completed_at) >= date(?) AND date(completed_at) <= date(?)
+               GROUP BY d''',
+            (user_id, date_from, date_to),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return { (r[0] or "")[:10]: r[1] for r in rows if r[0] }
+
     def complete_task(self, user_id: int, task_id: int) -> None:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            'SELECT status, COALESCE(coins_awarded, 0) FROM tasks WHERE id = ? AND user_id = ?',
+            'SELECT status, COALESCE(coins_awarded, 0), completed_at FROM tasks WHERE id = ? AND user_id = ?',
             (task_id, user_id),
         )
         row = cursor.fetchone()
@@ -424,10 +450,17 @@ class Database:
             conn.close()
             return
         add_coins = row[1] == 0
-        cursor.execute(
-            'UPDATE tasks SET status = ?, coins_awarded = 1 WHERE id = ? AND user_id = ?',
-            ('completed', task_id, user_id),
-        )
+        completed_at = row[2]
+        if not completed_at:
+            cursor.execute(
+                "UPDATE tasks SET status = 'completed', coins_awarded = 1, completed_at = datetime('now') WHERE id = ? AND user_id = ?",
+                (task_id, user_id),
+            )
+        else:
+            cursor.execute(
+                'UPDATE tasks SET status = ?, coins_awarded = 1 WHERE id = ? AND user_id = ?',
+                ('completed', task_id, user_id),
+            )
         if add_coins:
             cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
         conn.commit()
@@ -522,6 +555,32 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('UPDATE players SET last_event_id = ? WHERE user_id = ?', (event_id, user_id))
+        conn.commit()
+        conn.close()
+
+    def get_event_chances_dict(self, user_id: int, default_weights: Dict[int, float]) -> Dict[int, float]:
+        """Текущие шансы событий; если нет записей — инициализация из default_weights (норма до 100)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT event_id, chance FROM event_chances WHERE user_id = ?', (user_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        if rows:
+            return {r[0]: float(r[1]) for r in rows}
+        total = sum(default_weights.values())
+        if total <= 0:
+            return dict(default_weights)
+        normalized = {eid: round(100.0 * w / total, 4) for eid, w in default_weights.items()}
+        self.set_event_chances(user_id, normalized)
+        return normalized
+
+    def set_event_chances(self, user_id: int, chances: Dict[int, float]) -> None:
+        """Сохранить шансы по всем событиям (заменить для user_id)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM event_chances WHERE user_id = ?', (user_id,))
+        for event_id, chance in chances.items():
+            cursor.execute('INSERT INTO event_chances (user_id, event_id, chance) VALUES (?, ?, ?)', (user_id, event_id, chance))
         conn.commit()
         conn.close()
 

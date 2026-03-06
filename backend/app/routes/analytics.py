@@ -14,28 +14,29 @@ def week_stats(
     user_id: int = Depends(get_user_id),
     week_start: str | None = None,
 ):
-    """За последние 7 дней: по каждому дню total и completed."""
+    """Только текущая календарная неделя (понедельник — воскресенье)."""
     today = date.today()
     if week_start:
         try:
             start = date.fromisoformat(week_start)
+            end = start + timedelta(days=6)
         except ValueError:
-            start = today - timedelta(days=6)
+            start = today - timedelta(days=today.weekday())
+            end = start + timedelta(days=6)
     else:
-        start = today - timedelta(days=6)
-    end = today
-    if start > end:
-        start, end = end, start
+        start = today - timedelta(days=today.weekday())
+        end = start + timedelta(days=6)
     date_from = start.isoformat()
     date_to = end.isoformat()
     stats = db.get_tasks_stats_by_dates(user_id, date_from, date_to)
+    completion_counts = db.get_completion_counts_by_dates(user_id, date_from, date_to)
     out = {}
     d = start
     while d <= end:
         key = d.isoformat()
         out[key] = stats.get(key, {"total": 0, "completed": 0})
         d += timedelta(days=1)
-    return {"stats": out}
+    return {"stats": out, "completion_counts": completion_counts}
 
 
 def _normalize_date(s: str | None) -> str:

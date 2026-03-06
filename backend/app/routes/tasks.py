@@ -63,7 +63,8 @@ def stats_by_dates(
     if not date_to:
         date_to = (date.today() + timedelta(days=31)).isoformat()
     stats = db.get_tasks_stats_by_dates(user_id, date_from, date_to)
-    return {"stats": stats}
+    completion_counts = db.get_completion_counts_by_dates(user_id, date_from, date_to)
+    return {"stats": stats, "completion_counts": completion_counts}
 
 
 @router.post("")

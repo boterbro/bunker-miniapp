@@ -21,6 +21,8 @@ export default function Analytics() {
   const [period, setPeriod] = useState('week') // 'week' | 'month'
   const [weekStats, setWeekStats] = useState({})
   const [monthStats, setMonthStats] = useState({})
+  const [weekCompletionCounts, setWeekCompletionCounts] = useState({})
+  const [monthCompletionCounts, setMonthCompletionCounts] = useState({})
   const [loading, setLoading] = useState(true)
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [selectedDay, setSelectedDay] = useState(null)
@@ -32,6 +34,7 @@ export default function Analytics() {
       if (period === 'week') {
         const res = await getAnalyticsWeek()
         setWeekStats(res.stats || {})
+        setWeekCompletionCounts(res.completion_counts || {})
       } else {
         const now = new Date()
         const first = new Date(now.getFullYear(), now.getMonth(), 1)
@@ -40,10 +43,16 @@ export default function Analytics() {
         const to = formatDateKey(last)
         const res = await getTasksStats(from, to)
         setMonthStats(res.stats || {})
+        setMonthCompletionCounts(res.completion_counts || {})
       }
     } catch {
-      if (period === 'week') setWeekStats({})
-      else setMonthStats({})
+      if (period === 'week') {
+        setWeekStats({})
+        setWeekCompletionCounts({})
+      } else {
+        setMonthStats({})
+        setMonthCompletionCounts({})
+      }
     } finally {
       setLoadedOnce(true)
       setLoading(false)
@@ -90,20 +99,23 @@ export default function Analytics() {
     }
     return s
   })()
-  const byWeekday = {}
-  WEEKDAYS.forEach((w) => { byWeekday[w] = { completed: 0, total: 0 } })
-  entries.forEach(([day, v]) => {
-    if (v.total <= 0) return
-    const d = new Date(day + 'T12:00:00')
-    const w = WEEKDAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]
-    byWeekday[w].completed += v.completed
-    byWeekday[w].total += v.total
-  })
-  const weekdaysWithAvg = Object.entries(byWeekday)
-    .filter(([, x]) => x.total > 0)
-    .map(([name, x]) => [name, (x.completed / x.total) * 100])
-    .sort((a, b) => b[1] - a[1])
-  const bestDay = weekdaysWithAvg[0] ? weekdaysWithAvg[0][0] : null
+  const completionCounts = period === 'week' ? weekCompletionCounts : monthCompletionCounts
+  const bestDayByFirstCompletion = Object.entries(completionCounts).reduce((best, [day, count]) => {
+    if (count > (best?.count ?? 0)) return { day, count }
+    return best
+  }, null)
+  const bestDay = bestDayByFirstCompletion
+    ? `${formatShortDate(bestDayByFirstCompletion.day)} — ${bestDayByFirstCompletion.count} задач`
+    : (() => {
+        const bestByDeadline = entries.reduce((best, [day, v]) => {
+          const c = v.completed || 0
+          if (c > (best?.completed ?? 0)) return { day, ...v }
+          return best
+        }, null)
+        return bestByDeadline
+          ? `${formatShortDate(bestByDeadline.day)} — ${bestByDeadline.completed} задач`
+          : null
+      })()
 
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
@@ -126,20 +138,26 @@ export default function Analytics() {
     <>
       <header className="analytics-header">
         <div className="analytics-period-island">
-          <button
-            type="button"
-            className={`analytics-period-btn ${period === 'week' ? 'active' : ''}`}
-            onClick={() => setPeriod('week')}
-          >
-            Неделя
-          </button>
-          <button
-            type="button"
-            className={`analytics-period-btn ${period === 'month' ? 'active' : ''}`}
-            onClick={() => setPeriod('month')}
-          >
-            Месяц
-          </button>
+          <div className="analytics-period-slider-wrap">
+            <div
+              className="analytics-period-slider"
+              style={{ transform: period === 'week' ? 'translateX(0)' : 'translateX(100%)' }}
+            />
+            <button
+              type="button"
+              className={`analytics-period-btn ${period === 'week' ? 'active' : ''}`}
+              onClick={() => setPeriod('week')}
+            >
+              Неделя
+            </button>
+            <button
+              type="button"
+              className={`analytics-period-btn ${period === 'month' ? 'active' : ''}`}
+              onClick={() => setPeriod('month')}
+            >
+              Месяц
+            </button>
+          </div>
         </div>
       </header>
 
@@ -159,7 +177,7 @@ export default function Analytics() {
           <div><strong>Средний %:</strong> {avgPct}%</div>
           {fullDays > 0 && <div><strong>Дней на 100%:</strong> {fullDays}</div>}
           {streak > 0 && <div><strong>Серия:</strong> {streak} дн. подряд всё сделано</div>}
-          {bestDay && <div><strong>Лучший день недели:</strong> {bestDay}</div>}
+          {bestDay && <div><strong>Лучший день:</strong> {bestDay}</div>}
         </div>
       </div>
 

@@ -865,10 +865,29 @@ input, select {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px;
-  gap: 4px;
+}
+.analytics-period-slider-wrap {
+  flex: 1;
+  display: flex;
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+.analytics-period-slider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: var(--progress-fill);
+  border-radius: var(--radius-sm);
+  transition: transform 0.25s ease;
+  pointer-events: none;
+  z-index: 0;
 }
 .analytics-period-btn {
   flex: 1;
+  position: relative;
+  z-index: 1;
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   border: none;
@@ -877,12 +896,10 @@ input, select {
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+  transition: color 0.2s;
 }
-.analytics-period-btn.active {
-  background: var(--progress-fill);
-  color: var(--text);
-}
+.analytics-period-btn:hover { color: var(--text); }
+.analytics-period-btn.active { color: var(--bg); }
 
 .analytics-summary-island {
   display: flex;
