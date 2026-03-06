@@ -19,7 +19,7 @@ export default function Character() {
   const [shop, setShop] = useState([])
   const [loading, setLoading] = useState(true)
   const [showShop, setShowShop] = useState(false)
-  const [showInventoryFull, setShowInventoryFull] = useState(false)
+  const [inventoryExpanded, setInventoryExpanded] = useState(false)
   const [eventResult, setEventResult] = useState(null)
   const [eventLoading, setEventLoading] = useState(false)
   const [buyLoading, setBuyLoading] = useState(null)
@@ -89,7 +89,7 @@ export default function Character() {
     tg.BackButton.show()
     const handleBack = () => {
       if (showShop) setShowShop(false)
-      else if (showInventoryFull) setShowInventoryFull(false)
+      else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
       else {
         const now = Date.now()
@@ -107,7 +107,7 @@ export default function Character() {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showShop, showInventoryFull, eventResult])
+  }, [showShop, inventoryExpanded, eventResult])
 
   const inventory = character?.inventory || []
   const inventoryCount = inventory.reduce((s, it) => s + (it.quantity || 0), 0)
@@ -128,18 +128,49 @@ export default function Character() {
       </div>
 
       <div
-        className="card island character-inventory-island"
-        onClick={() => setShowInventoryFull(true)}
+        className={`card island character-inventory-island ${inventoryExpanded ? 'character-inventory-expanded' : ''}`}
+        onClick={() => setInventoryExpanded(!inventoryExpanded)}
         role="button"
         tabIndex={0}
-        onKeyDown={(e) => e.key === 'Enter' && setShowInventoryFull(true)}
+        onKeyDown={(e) => e.key === 'Enter' && setInventoryExpanded((v) => !v)}
       >
         <div className="character-inventory-row">
           <span className="character-inventory-label">Инвентарь</span>
           <span className="character-inventory-count">
             {inventoryCount === 0 ? 'Пусто' : `${inventoryCount} предм.`}
           </span>
+          <span className="character-inventory-chevron">{inventoryExpanded ? '▼' : '▶'}</span>
         </div>
+        {inventoryExpanded && (
+          <div className="character-inventory-expanded-body">
+            {inventory.length === 0 ? (
+              <p className="text-muted" style={{ margin: '8px 0 0' }}>Пусто</p>
+            ) : (
+              <ul className="character-inventory-full-list">
+                {inventory.map((it) => {
+                  const emoji = ITEM_EMOJI[it.item_name] || '📦'
+                  const itemId = ITEM_ID_BY_NAME[it.item_name]
+                  const canUse = itemId && USABLE_ITEMS.includes(it.item_name)
+                  return (
+                    <li key={it.item_name} className="character-inventory-full-item">
+                      <span>{emoji} {it.item_name} × {it.quantity}</span>
+                      {canUse && (
+                        <button
+                          type="button"
+                          className="character-use-btn"
+                          disabled={useLoading === itemId || (it.quantity || 0) < 1}
+                          onClick={(e) => { e.stopPropagation(); handleUse(itemId) }}
+                        >
+                          {useLoading === itemId ? '…' : 'Использовать'}
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="character-actions">
@@ -155,43 +186,6 @@ export default function Character() {
           </h4>
           <p className="character-event-text">{eventResult.text}</p>
           <button type="button" className="character-btn character-btn-secondary" onClick={() => setEventResult(null)}>Закрыть</button>
-        </div>
-      )}
-
-      {showInventoryFull && (
-        <div className="character-inventory-fullscreen" onClick={() => setShowInventoryFull(false)}>
-          <div className="card island character-inventory-full-content" onClick={(e) => e.stopPropagation()}>
-            <div className="character-inventory-full-header">
-              <h3 style={{ margin: 0 }}>Инвентарь</h3>
-              <button type="button" className="character-inventory-close" onClick={() => setShowInventoryFull(false)} aria-label="Закрыть">✕</button>
-            </div>
-            {inventory.length === 0 ? (
-              <p className="text-muted">Пусто</p>
-            ) : (
-              <ul className="character-inventory-full-list">
-                {inventory.map((it) => {
-                  const emoji = ITEM_EMOJI[it.item_name] || '📦'
-                  const itemId = ITEM_ID_BY_NAME[it.item_name]
-                  const canUse = itemId && USABLE_ITEMS.includes(it.item_name)
-                  return (
-                    <li key={it.item_name} className="character-inventory-full-item">
-                      <span>{emoji} {it.item_name} × {it.quantity}</span>
-                      {canUse && (
-                        <button
-                          type="button"
-                          className="character-use-btn"
-                          disabled={useLoading === itemId || (it.quantity || 0) < 1}
-                          onClick={() => handleUse(itemId)}
-                        >
-                          {useLoading === itemId ? '…' : 'Использовать'}
-                        </button>
-                      )}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
         </div>
       )}
 

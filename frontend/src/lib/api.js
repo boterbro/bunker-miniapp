@@ -31,7 +31,11 @@ export async function api(path, options = {}) {
       },
     })
   } catch (e) {
-    const netMsg = e.message || 'Сеть недоступна'
+    const raw = e.message || ''
+    const isNetwork = /failed to fetch|network|load failed/i.test(raw) || e.name === 'TypeError'
+    const netMsg = isNetwork
+      ? 'Не удалось подключиться к серверу. Проверьте: 1) Бэкенд запущен (Railway или localhost:8000), 2) В настройках сборки фронта задан VITE_API_URL на ваш API, 3) Открываете мини-апп из Telegram.'
+      : (raw || 'Сеть недоступна')
     console.error('[API] fetch failed:', e)
     throw new Error(netMsg)
   }
