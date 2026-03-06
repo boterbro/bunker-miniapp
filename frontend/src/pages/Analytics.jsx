@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { getAnalyticsWeek, getAnalyticsDay, getTasksStats } from '../lib/api'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
@@ -23,8 +23,6 @@ export default function Analytics() {
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [selectedDay, setSelectedDay] = useState(null)
   const [dayDetail, setDayDetail] = useState(null)
-  const lastBackPressRef = useRef(0)
-
   useEffect(() => {
     loadData()
   }, [period])
@@ -103,16 +101,7 @@ export default function Analytics() {
       if (selectedDay) {
         setSelectedDay(null)
         setDayDetail(null)
-      } else {
-        const now = Date.now()
-        if (now - lastBackPressRef.current < 2500) {
-          if (typeof tg.close === 'function') tg.close()
-        } else {
-          lastBackPressRef.current = now
-          if (typeof tg.showPopup === 'function') tg.showPopup({ title: '', message: 'Нажмите дважды для выхода' })
-          else tg.showAlert('Нажмите дважды для выхода')
-        }
-      }
+      } else if (typeof tg.close === 'function') tg.close()
     }
     tg.BackButton.onClick(handleBack)
     return () => {

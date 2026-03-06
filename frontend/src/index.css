@@ -20,6 +20,8 @@ html {
   font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
   color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
 }
 body, #root {
   margin: 0;
@@ -27,6 +29,17 @@ body, #root {
   min-height: 100%;
   background: var(--bg);
   color: var(--text);
+}
+/* Убираем синюю/серую полоску при нажатии на элементы */
+* {
+  -webkit-tap-highlight-color: transparent;
+  tap-highlight-color: transparent;
+}
+button, a, [role="button"], input, select {
+  outline: none;
+}
+button:focus, a:focus, [role="button"]:focus {
+  outline: none;
 }
 
 .app {
@@ -403,6 +416,19 @@ input, select {
   color: var(--text);
 }
 .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.task-delete-btn {
+  flex-shrink: 0;
+  padding: 6px 8px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.task-delete-btn:hover { color: var(--overdue); background: transparent; }
+.task-delete-btn:focus { outline: none; }
 .task-btn {
   padding: 6px 8px;
   background: var(--border);
@@ -765,6 +791,46 @@ input, select {
   padding: 20px;
 }
 .modal-content { width: 100%; max-width: 400px; }
+
+.delete-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 210;
+  padding: 20px;
+}
+.delete-confirm-modal {
+  width: 100%;
+  max-width: 280px;
+  margin: 0;
+  padding: 18px;
+}
+.delete-confirm-text {
+  margin: 0 0 16px;
+  font-size: 15px;
+  color: var(--text);
+}
+.delete-confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.delete-confirm-cancel {
+  padding: 10px 16px;
+  background: var(--border);
+  color: var(--text);
+  font-size: 14px;
+}
+.delete-confirm-ok {
+  padding: 10px 16px;
+  background: var(--overdue);
+  color: #fff;
+  font-size: 14px;
+}
+.delete-confirm-ok:hover { opacity: 0.9; }
 .modal-title { margin: 0 0 16px; font-size: 18px; font-weight: 600; }
 .modal-input {
   width: 100%;

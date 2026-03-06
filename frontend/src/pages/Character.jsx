@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { getCharacter, getShop, buyItem, triggerEvent, useItem } from '../lib/api'
 
 const ITEM_EMOJI = {
@@ -24,8 +24,6 @@ export default function Character() {
   const [eventLoading, setEventLoading] = useState(false)
   const [buyLoading, setBuyLoading] = useState(null)
   const [useLoading, setUseLoading] = useState(null)
-  const lastBackPressRef = useRef(0)
-
   useEffect(() => {
     load()
   }, [])
@@ -91,16 +89,7 @@ export default function Character() {
       if (showShop) setShowShop(false)
       else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
-      else {
-        const now = Date.now()
-        if (now - lastBackPressRef.current < 2500) {
-          if (typeof tg.close === 'function') tg.close()
-        } else {
-          lastBackPressRef.current = now
-          if (typeof tg.showPopup === 'function') tg.showPopup({ title: '', message: 'Нажмите дважды для выхода' })
-          else tg.showAlert('Нажмите дважды для выхода')
-        }
-      }
+      else if (typeof tg.close === 'function') tg.close()
     }
     tg.BackButton.onClick(handleBack)
     return () => {

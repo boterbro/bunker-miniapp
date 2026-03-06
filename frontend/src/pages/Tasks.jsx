@@ -7,7 +7,6 @@ import {
   completeTask,
   updateTask,
   deleteTask,
-  reorderTasks,
   getSubtasks,
   addSubtask,
   patchSubtask,
@@ -141,6 +140,7 @@ export default function Tasks() {
   const [addError, setAddError] = useState('')
   const categoryInputRef = useRef(null)
   const [detailTask, setDetailTask] = useState(null)
+  const [taskToDeleteForConfirm, setTaskToDeleteForConfirm] = useState(null)
   const [showMatrix, setShowMatrix] = useState(false)
   const [allTasks, setAllTasks] = useState([])
   const [swipeDir, setSwipeDir] = useState(null)
@@ -285,30 +285,6 @@ export default function Tasks() {
       refresh()
     } catch (e) {
       alert(e.message)
-    }
-  }
-
-  async function handleMoveUp(i) {
-    if (i <= 0) return
-    const reordered = [...tasks]
-    ;[reordered[i - 1], reordered[i]] = [reordered[i], reordered[i - 1]]
-    setTasks(reordered)
-    try {
-      await reorderTasks(reordered.map((t) => t.id))
-    } catch {
-      loadTasks()
-    }
-  }
-
-  async function handleMoveDown(i) {
-    if (i >= tasks.length - 1) return
-    const reordered = [...tasks]
-    ;[reordered[i], reordered[i + 1]] = [reordered[i + 1], reordered[i]]
-    setTasks(reordered)
-    try {
-      await reorderTasks(reordered.map((t) => t.id))
-    } catch {
-      loadTasks()
     }
   }
 
@@ -467,9 +443,8 @@ export default function Tasks() {
   const avatarPhoto = tgUser?.photo_url
   const avatarLetter = (tgUser?.first_name || tgUser?.username || '?')[0].toUpperCase()
 
-  const backButtonActionRef = useRef({ showAddTaskDatePicker, showAddModal, detailTask, showMatrix })
-  backButtonActionRef.current = { showAddTaskDatePicker, showAddModal, detailTask, showMatrix }
-  const lastBackPressRef = useRef(0)
+  const backButtonActionRef = useRef({ showAddTaskDatePicker, showAddModal, detailTask, showMatrix, taskToDeleteForConfirm })
+  backButtonActionRef.current = { showAddTaskDatePicker, showAddModal, detailTask, showMatrix, taskToDeleteForConfirm }
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
     if (!tg?.BackButton) return
@@ -479,27 +454,16 @@ export default function Tasks() {
       if (a.showAddTaskDatePicker) setShowAddTaskDatePicker(false)
       else if (a.showAddModal) setShowAddModal(false)
       else if (a.detailTask) setDetailTask(null)
+      else if (a.taskToDeleteForConfirm) setTaskToDeleteForConfirm(null)
       else if (a.showMatrix) setShowMatrix(false)
-      else {
-        const now = Date.now()
-        if (now - lastBackPressRef.current < 2500) {
-          if (typeof tg.close === 'function') tg.close()
-        } else {
-          lastBackPressRef.current = now
-          if (typeof tg.showPopup === 'function') {
-            tg.showPopup({ title: '', message: 'Нажмите дважды для выхода' })
-          } else {
-            tg.showAlert('Нажмите дважды для выхода')
-          }
-        }
-      }
+      else if (typeof tg.close === 'function') tg.close()
     }
     tg.BackButton.onClick(handleBack)
     return () => {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showAddModal, !!detailTask, showMatrix, showAddTaskDatePicker])
+  }, [showAddModal, !!detailTask, showMatrix, showAddTaskDatePicker, taskToDeleteForConfirm])
 
   return (
     <>
@@ -716,10 +680,14 @@ export default function Tasks() {
                   <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
                   <span className="task-deadline">{formatDeadline(t.deadline)}</span>
                 </div>
-                <div className="task-actions" onClick={(e) => e.stopPropagation()}>
-                  <button type="button" onClick={() => handleMoveUp(i)} disabled={i === 0} className="task-btn" aria-label="Вверх">↑</button>
-                  <button type="button" onClick={() => handleMoveDown(i)} disabled={i === tasks.length - 1} className="task-btn" aria-label="Вниз">↓</button>
-                </div>
+                <button
+                  type="button"
+                  className="task-delete-btn"
+                  onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
+                  aria-label="Удалить"
+                >
+                  🗑
+                </button>
               </li>
             ))}
           </ul>
@@ -735,6 +703,18 @@ export default function Tasks() {
         </button>
       </div>
       </div>
+
+      {taskToDeleteForConfirm && (
+        <div className="delete-confirm-overlay" onClick={() => setTaskToDeleteForConfirm(null)}>
+          <div className="card island delete-confirm-modal" onClick={(e) => e.stopPropagation()}>
+            <p className="delete-confirm-text">Точно удалить задачу?</p>
+            <div className="delete-confirm-actions">
+              <button type="button" className="delete-confirm-cancel" onClick={() => setTaskToDeleteForConfirm(null)}>Отмена</button>
+              <button type="button" className="delete-confirm-ok" onClick={() => { handleDelete(taskToDeleteForConfirm.id); setTaskToDeleteForConfirm(null); }}>Удалить</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showAddModal && (
         <div className="add-task-fullscreen">
