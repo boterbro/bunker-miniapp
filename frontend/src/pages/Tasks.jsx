@@ -5,6 +5,7 @@ import {
   getTasksStats,
   createTask,
   completeTask,
+  updateTask,
   deleteTask,
   reorderTasks,
   getSubtasks,
@@ -69,42 +70,43 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
   if (!task) return null
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="card island modal-content task-detail-modal" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 className="modal-title" style={{ margin: 0 }}>{task.title}</h3>
-          <button type="button" className="task-btn" onClick={onClose} aria-label="Закрыть">✕</button>
+      <div className="card island modal-content task-detail-modal task-detail-modal-mini" onClick={(e) => e.stopPropagation()}>
+        <div className="task-detail-modal-head">
+          <h3 className="modal-title">{task.title}</h3>
+          <button type="button" className="task-detail-close" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
-        <p className="text-muted" style={{ fontSize: 12, marginBottom: 12 }}>Срок: {formatDeadline(task.deadline)}</p>
-        <p style={{ fontSize: 13, marginBottom: 8 }}>Подпункты:</p>
-        {loading ? <div className="text-muted">Загрузка...</div> : (
-          <ul className="subtask-list">
+        <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
+        {loading ? <p className="text-muted task-detail-loading">Загрузка...</p> : (
+          <ul className="subtask-list subtask-list-mini">
             {subtasks.map((s) => (
-              <li key={s.id} className="subtask-item">
-                <input
-                  type="checkbox"
-                  className="subtask-checkbox"
-                  checked={s.completed}
-                  onChange={() => toggleSubtask(s)}
-                />
+              <li key={s.id} className="subtask-item subtask-item-mini">
+                <button
+                  type="button"
+                  className={`task-circle task-circle-sm ${s.completed ? 'filled' : ''}`}
+                  onClick={() => toggleSubtask(s)}
+                  aria-label={s.completed ? 'Не выполнено' : 'Выполнено'}
+                >
+                  {s.completed && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                </button>
                 <span className={`subtask-title ${s.completed ? 'done' : ''}`}>{s.title}</span>
               </li>
             ))}
           </ul>
         )}
-        <form onSubmit={handleAddSubtask} className="add-subtask-row">
+        <form onSubmit={handleAddSubtask} className="add-subtask-row add-subtask-row-mini">
           <input
             type="text"
             className="add-subtask-input modal-input"
-            placeholder="Новый подпункт"
+            placeholder="+ подпункт"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
           />
-          <button type="submit" className="modal-submit">+</button>
+          <button type="submit" className="modal-submit task-btn-sm">+</button>
         </form>
-        <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+        <div className="task-detail-actions">
           {task.status === 'active' && (
-            <button type="button" className="modal-submit" onClick={() => { onComplete(task.id); onClose(); onRefresh(); }}>
-              Отметить выполненной
+            <button type="button" className="modal-submit" onClick={() => { onComplete(task.id); onClose(); }}>
+              Выполнена
             </button>
           )}
           <button type="button" className="modal-cancel" onClick={() => { if (confirm('Удалить задачу?')) { onDelete(task.id); onClose(); onRefresh(); } }}>
@@ -132,7 +134,9 @@ export default function Tasks() {
   const [showMatrix, setShowMatrix] = useState(false)
   const [allTasks, setAllTasks] = useState([])
   const [swipeDir, setSwipeDir] = useState(null)
-  const calendarTouchStart = useRef(null)
+  const [calendarDragX, setCalendarDragX] = useState(0)
+  const calendarTouchStart = useRef({ x: 0, y: 0 })
+  const calendarDragStarted = useRef(false)
 
   const selectedDateObj = new Date(selectedDate + 'T12:00:00')
   const isToday = selectedDate === todayKey()
@@ -251,13 +255,18 @@ export default function Tasks() {
     return { urgent, notUrgent, overdue, completed }
   })()
 
-  async function handleComplete(taskId) {
+  async function handleToggleComplete(t) {
     try {
-      await completeTask(taskId)
+      if (t.status === 'completed') await updateTask(t.id, { status: 'active' })
+      else await completeTask(t.id)
       refresh()
     } catch (e) {
       alert(e.message)
     }
+  }
+
+  function handleMarkCompleteAndClose(id) {
+    completeTask(id).then(() => { setDetailTask(null); refresh() }).catch((e) => alert(e.message))
   }
 
   async function handleDelete(taskId) {
@@ -388,22 +397,42 @@ export default function Tasks() {
       <div className="tasks-content">
       <div
         className="card island calendar-island calendar-swipe"
-        onTouchStart={(e) => { calendarTouchStart.current = e.changedTouches[0]?.clientX ?? null }}
-        onTouchEnd={(e) => {
-          const x = e.changedTouches[0]?.clientX
-          if (calendarTouchStart.current == null || x == null) return
-          const delta = calendarTouchStart.current - x
-          const minSwipe = 50
-          if (delta > minSwipe) {
-            setSwipeDir('left')
-            setMonthOffset((o) => o + 1)
-          } else if (delta < -minSwipe) {
-            setSwipeDir('right')
-            setMonthOffset((o) => o - 1)
+        onTouchStart={(e) => {
+          const t = e.changedTouches[0]
+          if (t) {
+            calendarTouchStart.current = { x: t.clientX, y: t.clientY }
+            calendarDragStarted.current = false
+            setCalendarDragX(0)
           }
-          if (delta > minSwipe || delta < -minSwipe) {
+        }}
+        onTouchMove={(e) => {
+          const t = e.changedTouches[0]
+          if (!t || !calendarTouchStart.current) return
+          const dx = t.clientX - calendarTouchStart.current.x
+          const dy = t.clientY - calendarTouchStart.current.y
+          if (!calendarDragStarted.current) {
+            if (Math.abs(dx) > 8 || Math.abs(dy) > 8) calendarDragStarted.current = Math.abs(dx) > Math.abs(dy)
+          }
+          if (calendarDragStarted.current) {
+            const max = 120
+            setCalendarDragX(Math.max(-max, Math.min(max, dx)))
+          }
+        }}
+        onTouchEnd={(e) => {
+          const t = e.changedTouches[0]
+          if (!t || !calendarTouchStart.current) return
+          const dx = t.clientX - calendarTouchStart.current.x
+          const minSwipe = 50
+          if (calendarDragStarted.current && dx > minSwipe) {
+            setMonthOffset((o) => o + 1)
+            setSwipeDir('left')
+            setTimeout(() => setSwipeDir(null), 220)
+          } else if (calendarDragStarted.current && dx < -minSwipe) {
+            setMonthOffset((o) => o - 1)
+            setSwipeDir('right')
             setTimeout(() => setSwipeDir(null), 220)
           }
+          setCalendarDragX(0)
           calendarTouchStart.current = null
         }}
       >
@@ -412,7 +441,10 @@ export default function Tasks() {
             {currentMonth.getFullYear()}г. {MONTHS[currentMonth.getMonth()]}
           </span>
         </div>
-        <div className={`calendar-grid${swipeDir ? ` calendar-swipe-${swipeDir}` : ''}`}>
+        <div
+          className={`calendar-grid${swipeDir ? ` calendar-swipe-${swipeDir}` : ''}`}
+          style={{ transform: calendarDragX ? `translateX(${calendarDragX}px)` : undefined }}
+        >
           {WEEKDAYS.map((w) => (
             <div key={w} className="calendar-weekday">{w}</div>
           ))}
@@ -431,8 +463,11 @@ export default function Tasks() {
                 className={`calendar-day ${isSelected ? 'calendar-day-selected' : ''} ${!isCurrentMonth ? 'calendar-day-other' : ''} ${isTodayCell ? 'calendar-day-today' : ''}`}
               >
                 <span className="calendar-day-num">{d.getDate()}</span>
-                {s.total > 0 && <span className="calendar-day-count">{s.total}</span>}
-                {overdue > 0 && <span className="calendar-day-overdue">{overdue}</span>}
+                {overdue > 0 ? (
+                  <span className="calendar-day-overdue">{overdue}</span>
+                ) : s.total > 0 ? (
+                  <span className="calendar-day-count">{s.total}</span>
+                ) : null}
               </button>
             )
           })}
@@ -466,14 +501,16 @@ export default function Tasks() {
                 className="task-item"
                 onClick={() => setDetailTask(t)}
               >
-              <input
-                  type="checkbox"
-                  className="task-checkbox"
-                  checked={t.status === 'completed'}
-                  onChange={(e) => { e.stopPropagation(); t.status === 'active' && handleComplete(t.id) }}
-                  onClick={(e) => e.stopPropagation()}
-                  disabled={t.status === 'completed'}
-                />
+                <button
+                  type="button"
+                  className={`task-circle ${t.status === 'completed' ? 'filled' : ''}`}
+                  onClick={(e) => { e.stopPropagation(); handleToggleComplete(t) }}
+                  aria-label={t.status === 'completed' ? 'Вернуть в активные' : 'Отметить выполненной'}
+                >
+                  {t.status === 'completed' && (
+                    <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  )}
+                </button>
                 <div className="task-content">
                   <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
                   <span className="task-deadline">{formatDeadline(t.deadline)}</span>
@@ -562,7 +599,7 @@ export default function Tasks() {
         <TaskDetailModal
           task={detailTask}
           onClose={() => setDetailTask(null)}
-          onComplete={handleComplete}
+          onComplete={handleMarkCompleteAndClose}
           onDelete={handleDelete}
           onRefresh={refresh}
         />
@@ -581,7 +618,9 @@ export default function Tasks() {
                 <ul className="matrix-quadrant-list">
                   {matrix.urgent.map((t) => (
                     <li key={t.id} className="matrix-quadrant-item" onClick={() => { setShowMatrix(false); setDetailTask(t); }}>
-                      <input type="checkbox" checked={false} onChange={(e) => { e.stopPropagation(); handleComplete(t.id); }} onClick={(e) => e.stopPropagation()} />
+                      <button type="button" className={`task-circle task-circle-matrix ${t.status === 'completed' ? 'filled' : ''}`} onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }} aria-label={t.status === 'completed' ? 'Вернуть' : 'Выполнена'}>
+                        {t.status === 'completed' && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                      </button>
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
@@ -595,7 +634,9 @@ export default function Tasks() {
                 <ul className="matrix-quadrant-list">
                   {matrix.notUrgent.map((t) => (
                     <li key={t.id} className="matrix-quadrant-item" onClick={() => { setShowMatrix(false); setDetailTask(t); }}>
-                      <input type="checkbox" checked={false} onChange={(e) => { e.stopPropagation(); handleComplete(t.id); }} onClick={(e) => e.stopPropagation()} />
+                      <button type="button" className={`task-circle task-circle-matrix ${t.status === 'completed' ? 'filled' : ''}`} onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }} aria-label={t.status === 'completed' ? 'Вернуть' : 'Выполнена'}>
+                        {t.status === 'completed' && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                      </button>
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
@@ -609,7 +650,9 @@ export default function Tasks() {
                 <ul className="matrix-quadrant-list">
                   {matrix.overdue.map((t) => (
                     <li key={t.id} className="matrix-quadrant-item" onClick={() => { setShowMatrix(false); setDetailTask(t); }}>
-                      <input type="checkbox" checked={false} onChange={(e) => { e.stopPropagation(); handleComplete(t.id); }} onClick={(e) => e.stopPropagation()} />
+                      <button type="button" className={`task-circle task-circle-matrix ${t.status === 'completed' ? 'filled' : ''}`} onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }} aria-label={t.status === 'completed' ? 'Вернуть' : 'Выполнена'}>
+                        {t.status === 'completed' && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                      </button>
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
@@ -623,7 +666,9 @@ export default function Tasks() {
                 <ul className="matrix-quadrant-list">
                   {matrix.completed.map((t) => (
                     <li key={t.id} className="matrix-quadrant-item" onClick={() => { setShowMatrix(false); setDetailTask(t); }}>
-                      <input type="checkbox" checked readOnly />
+                      <button type="button" className="task-circle task-circle-matrix filled" onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }} aria-label="Вернуть в активные">
+                        <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                      </button>
                       <div>
                         <div className="task-name" style={{ textDecoration: 'line-through', opacity: 0.8 }}>{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>

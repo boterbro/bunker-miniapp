@@ -7,6 +7,14 @@ function formatDateKey(d) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
 }
 
+function formatShortDate(dayStr) {
+  const d = new Date(dayStr + 'T12:00:00')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const w = WEEKDAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]
+  return `${dd}.${mm} (${w})`
+}
+
 export default function Analytics() {
   const [period, setPeriod] = useState('week') // 'week' | 'month'
   const [weekStats, setWeekStats] = useState({})
@@ -60,6 +68,31 @@ export default function Analytics() {
   const completed = entries.reduce((s, [, v]) => s + (v.completed || 0), 0)
   const incomplete = total - completed
   const donutDeg = total ? (completed / total) * 360 : 0
+  const avgPct = total ? Math.round((completed / total) * 100) : 0
+  const fullDays = entries.filter(([, v]) => v.total > 0 && v.completed === v.total).length
+  const streak = (() => {
+    let s = 0
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const v = entries[i][1]
+      if (v.total > 0 && v.completed === v.total) s++
+      else break
+    }
+    return s
+  })()
+  const byWeekday = {}
+  WEEKDAYS.forEach((w) => { byWeekday[w] = { completed: 0, total: 0 } })
+  entries.forEach(([day, v]) => {
+    if (v.total <= 0) return
+    const d = new Date(day + 'T12:00:00')
+    const w = WEEKDAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]
+    byWeekday[w].completed += v.completed
+    byWeekday[w].total += v.total
+  })
+  const weekdaysWithAvg = Object.entries(byWeekday)
+    .filter(([, x]) => x.total > 0)
+    .map(([name, x]) => [name, (x.completed / x.total) * 100])
+    .sort((a, b) => b[1] - a[1])
+  const bestDay = weekdaysWithAvg[0] ? weekdaysWithAvg[0][0] : null
 
   return (
     <>
@@ -90,13 +123,15 @@ export default function Analytics() {
           />
           <div className="analytics-donut-inner" />
           <div className="analytics-donut-center">
-            {total ? Math.round((completed / total) * 100) : 0}%
+            {avgPct}%
           </div>
         </div>
         <div className="analytics-summary-text">
-          <div><strong>Всего задач:</strong> {total}</div>
-          <div><strong>Выполнено:</strong> {completed}</div>
-          <div><strong>Невыполнено:</strong> {incomplete}</div>
+          <div><strong>Всего:</strong> {total} · <strong>Сделано:</strong> {completed}</div>
+          <div><strong>Средний %:</strong> {avgPct}%</div>
+          {fullDays > 0 && <div><strong>Дней на 100%:</strong> {fullDays}</div>}
+          {streak > 0 && <div><strong>Серия:</strong> {streak} дн. подряд всё сделано</div>}
+          {bestDay && <div><strong>Лучший день недели:</strong> {bestDay}</div>}
         </div>
       </div>
 
@@ -105,8 +140,6 @@ export default function Analytics() {
           <h3 className="analytics-days-title">{period === 'week' ? 'По дням' : 'По дням месяца'}</h3>
           <ul className="analytics-days-list">
             {entries.map(([day, s]) => {
-              const d = new Date(day + 'T12:00:00')
-              const weekday = WEEKDAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]
               const pct = s.total ? Math.round((s.completed / s.total) * 100) : 0
               return (
                 <li
@@ -114,7 +147,7 @@ export default function Analytics() {
                   className="analytics-day-row"
                   onClick={() => openDay(day)}
                 >
-                  <span>{day} ({weekday})</span>
+                  <span>{formatShortDate(day)}</span>
                   <span>{s.completed}/{s.total} ({pct}%)</span>
                 </li>
               )
@@ -136,7 +169,7 @@ export default function Analytics() {
             style={{ maxWidth: 400, maxHeight: '80vh', overflow: 'auto' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="modal-title">День {dayDetail.day}</h3>
+            <h3 className="modal-title">{formatShortDate(dayDetail.day)}</h3>
             {dayDetail.tasks?.length === 0 ? (
               <p className="text-muted">Нет задач на этот день</p>
             ) : (
