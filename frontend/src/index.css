@@ -1198,6 +1198,7 @@ input, select {
   margin-top: 6px;
 }
 
+/* Окно комнаты: чуть меньше по высоте, чем календарь на главной */
 .character-room {
   width: 100%;
   margin: 0 0 12px;
@@ -1209,8 +1210,8 @@ input, select {
   width: 100%;
   height: auto;
   display: block;
-  min-height: 120px;
-  max-height: 160px;
+  min-height: 160px;
+  max-height: 220px;
   object-fit: cover;
 }
 .character-stats-island {
