@@ -3,7 +3,13 @@
  */
 
 const RAW_API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
-const API_BASE = RAW_API_BASE.replace(/\/+$/, '') // без слэша в конце, чтобы не было двойного слэша в пути
+// Без https:// браузер считает URL относительным — запрос уходит на Vercel и даёт 404
+const API_BASE = (() => {
+  const s = (RAW_API_BASE || '').trim().replace(/\/+$/, '')
+  if (!s) return 'http://localhost:8000'
+  if (/^https?:\/\//i.test(s)) return s
+  return `https://${s}`
+})()
 
 function getInitData() {
   if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
