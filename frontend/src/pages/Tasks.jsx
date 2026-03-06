@@ -293,8 +293,11 @@ export default function Tasks() {
     }
   }
 
+  const lastSubtaskInputRef = useRef(null)
+
   function addNewSubtaskField() {
     setNewSubtasks((prev) => [...prev, ''])
+    setTimeout(() => lastSubtaskInputRef.current?.focus(), 50)
   }
 
   function setSubtaskAt(i, val) {
@@ -360,11 +363,19 @@ export default function Tasks() {
     return d
   })()
 
+  const tgUser = typeof window !== 'undefined' ? window.Telegram?.WebApp?.initDataUnsafe?.user : null
+  const avatarPhoto = tgUser?.photo_url
+  const avatarLetter = (tgUser?.first_name || tgUser?.username || '?')[0].toUpperCase()
+
   return (
     <>
       <header className="tasks-header">
         <Link to="/settings" className="header-avatar" aria-label="Настройки">
-          <span className="header-avatar-icon">⚙</span>
+          {avatarPhoto ? (
+            <img src={avatarPhoto} alt="" />
+          ) : (
+            <span className="header-avatar-icon">{avatarLetter}</span>
+          )}
         </Link>
         <button type="button" onClick={() => setMonthOffset((o) => o - 1)} className="header-month-btn" aria-label="Предыдущий месяц">
           &lt;
@@ -528,6 +539,7 @@ export default function Tasks() {
               {newSubtasks.map((val, i) => (
                 <input
                   key={i}
+                  ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
                   type="text"
                   placeholder="Подпункт"
                   value={val}
@@ -536,7 +548,7 @@ export default function Tasks() {
                   style={{ marginBottom: 6 }}
                 />
               ))}
-              <button type="button" className="modal-cancel" style={{ marginBottom: 12 }} onClick={addNewSubtaskField}>
+              <button type="button" tabIndex={-1} className="modal-cancel" style={{ marginBottom: 12 }} onClick={addNewSubtaskField}>
                 + Добавить подпункт
               </button>
               {addError && <p className="modal-error">{addError}</p>}

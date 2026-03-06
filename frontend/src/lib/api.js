@@ -22,8 +22,11 @@ export async function api(path, options = {}) {
     },
   })
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }))
-    throw new Error(err.detail || res.statusText)
+    const err = await res.json().catch(() => ({}))
+    let msg = err.detail
+    if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
+    if (typeof msg !== 'string') msg = res.status === 401 ? 'Не авторизован. Откройте приложение из Telegram.' : (msg || res.statusText)
+    throw new Error(msg)
   }
   return res.json()
 }

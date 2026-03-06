@@ -122,16 +122,6 @@ export default function Settings() {
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Ярлык и иконка</h3>
-        <p style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--text-muted)' }}>
-          Чтобы добавить приложение на главный экран, откройте его в Telegram и вверху справа нажмите меню (⋮ или «⋯») — в зависимости от версии там может быть пункт «Добавить на главный экран» или «Add to Home Screen».
-        </p>
-        <p style={{ margin: '0 0 12px', fontSize: 14, color: 'var(--text-muted)' }}>
-          Иконка на главном экране — это аватар бота. Свою картинку задайте в @BotFather: выберите бота → «Настройки бота» → «Сменить фото» и загрузите изображение (рекомендуется квадрат, например 512×512).
-        </p>
-      </div>
-
-      <div className="card">
         <Link to="/settings/overdue" style={{ color: 'inherit', textDecoration: 'none' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>Просроченные задачи</span>
