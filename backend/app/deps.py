@@ -1,7 +1,8 @@
 """Зависимости FastAPI: получение user_id из проверенного initData."""
-from fastapi import Header, HTTPException
+from fastapi import Depends, Header, HTTPException
 
 from app.auth import get_user_id_from_init_data
+from config import ADMIN_USER_IDS
 
 
 def get_user_id(
@@ -13,4 +14,11 @@ def get_user_id(
     user_id = get_user_id_from_init_data(x_telegram_init_data)
     if user_id is None:
         raise HTTPException(status_code=401, detail="Invalid init data")
+    return user_id
+
+
+def require_admin(user_id: int = Depends(get_user_id)) -> int:
+    """Только для админов (user_id в ADMIN_USER_IDS). Иначе 403."""
+    if user_id not in ADMIN_USER_IDS:
+        raise HTTPException(status_code=403, detail="Admin only")
     return user_id

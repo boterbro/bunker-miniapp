@@ -238,6 +238,42 @@ class Database:
         conn.commit()
         conn.close()
 
+    def clear_last_manual_event_ts(self, user_id: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET last_manual_event_ts = NULL WHERE user_id = ?', (user_id,))
+        conn.commit()
+        conn.close()
+
+    def list_players(self) -> List[Dict[str, Any]]:
+        """Список всех игроков: user_id, username (для админки)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT user_id, username FROM players ORDER BY user_id')
+        rows = cursor.fetchall()
+        conn.close()
+        return [{"user_id": r[0], "username": r[1] or ""} for r in rows]
+
+    def set_player_stats(self, user_id: int, *, coins: int | None = None, health: int | None = None, hunger: int | None = None, thirst: int | None = None) -> bool:
+        """Установить статы персонажа (для админки). Значения в допустимых границах."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT user_id FROM players WHERE user_id = ?', (user_id,))
+        if cursor.fetchone() is None:
+            conn.close()
+            return False
+        if coins is not None:
+            cursor.execute('UPDATE players SET coins = ? WHERE user_id = ?', (max(0, coins), user_id))
+        if health is not None:
+            cursor.execute('UPDATE players SET health = ? WHERE user_id = ?', (max(0, min(10, health)), user_id))
+        if hunger is not None:
+            cursor.execute('UPDATE players SET hunger = ? WHERE user_id = ?', (max(0, min(10, hunger)), user_id))
+        if thirst is not None:
+            cursor.execute('UPDATE players SET thirst = ? WHERE user_id = ?', (max(0, min(10, thirst)), user_id))
+        conn.commit()
+        conn.close()
+        return True
+
     def get_inventory(self, user_id: int) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()

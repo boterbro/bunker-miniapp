@@ -12,6 +12,15 @@ TOKEN = os.getenv("BOT_TOKEN", "")
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
 DB_PATH = os.path.join(DATA_DIR, "bunker.db")
 
+# Telegram user_id админов (через запятую). Только они видят админ-панель.
+ADMIN_USER_IDS: set[int] = set()
+_raw = os.getenv("ADMIN_USER_IDS", "").strip()
+if _raw:
+    for s in _raw.split(","):
+        s = s.strip()
+        if s.isdigit():
+            ADMIN_USER_IDS.add(int(s))
+
 # Московское время для «бункер-дня» (реген HP после 3:00 МСК)
 try:
     import pytz

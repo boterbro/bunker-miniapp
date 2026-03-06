@@ -11,6 +11,7 @@ from app.routes import tasks as tasks_router
 from app.routes import profile as profile_router
 from app.routes import analytics as analytics_router
 from app.routes import character as character_router
+from app.routes import admin as admin_router
 from database.db import db
 
 app = FastAPI(title="Bunker Mini App API", version="0.1.0")
@@ -47,3 +48,4 @@ app.include_router(tasks_router.router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(profile_router.router, prefix="/api/profile", tags=["profile"])
 app.include_router(analytics_router.router, prefix="/api/analytics", tags=["analytics"])
 app.include_router(character_router.router, prefix="/api/character", tags=["character"])
+app.include_router(admin_router.router, prefix="/api/admin", tags=["admin"])

@@ -1,5 +1,5 @@
 """API персонажа: статы, инвентарь, магазин, событие."""
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -125,6 +125,22 @@ def get_character(user_id: int = Depends(get_user_id)):
         and player.get("thirst", 0) >= 10
         and last_regen != today
     )
+    event_cooldown_remaining_sec = 0
+    last_ts = player.get("last_manual_event_ts")
+    if last_ts:
+        try:
+            last_dt = datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+            if last_dt.tzinfo is None:
+                last_dt = last_dt.replace(tzinfo=None)
+            next_at = last_dt + timedelta(hours=6)
+            now = datetime.utcnow()
+            if next_at.tzinfo:
+                from datetime import timezone
+                now = now.replace(tzinfo=timezone.utc)
+            if next_at > now:
+                event_cooldown_remaining_sec = int((next_at - now).total_seconds())
+        except Exception:
+            pass
     return {
         "coins": player.get("coins", 0),
         "health": player.get("health", 10),
@@ -132,6 +148,7 @@ def get_character(user_id: int = Depends(get_user_id)):
         "thirst": player.get("thirst", 10),
         "inventory": inventory,
         "can_regen": can_regen,
+        "event_cooldown_remaining_sec": event_cooldown_remaining_sec,
     }
 
 
@@ -252,16 +269,43 @@ def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
     return {"ok": True, "item": item_name, "coins_left": coins - price}
 
 
+EVENT_COOLDOWN_HOURS = 6
+
+
+def _event_cooldown_remaining(player: dict) -> int:
+    """Секунды до снятия кулдауна кнопки «Событие». 0 если можно вызывать."""
+    last_ts = player.get("last_manual_event_ts")
+    if not last_ts:
+        return 0
+    try:
+        last_dt = datetime.fromisoformat(last_ts.replace("Z", "+00:00"))
+        if last_dt.tzinfo is not None:
+            last_dt = last_dt.replace(tzinfo=None)
+        next_at = last_dt + timedelta(hours=EVENT_COOLDOWN_HOURS)
+        now = datetime.utcnow()
+        if next_at > now:
+            return int((next_at - now).total_seconds())
+    except Exception:
+        pass
+    return 0
+
+
 @router.post("/event")
 def trigger_event(user_id: int = Depends(get_user_id)):
     """
     Получить случайное событие: применяются последствия (или тратится предмет).
-    При смерти (health <= 0) — воскрешение: монеты=50, статы=10, инвентарь очищен.
+    Кулдаун 6 часов. При смерти (health <= 0) — воскрешение.
     """
     player = db.get_player(user_id)
     if not player:
         db.create_player(user_id, "")
         player = db.get_player(user_id)
+    remaining = _event_cooldown_remaining(player)
+    if remaining > 0:
+        raise HTTPException(
+            status_code=429,
+            detail={"code": "cooldown", "cooldown_remaining_sec": remaining},
+        )
     event = select_event(user_id)
     result = apply_event_to_player(user_id, event)
     # Проверка смерти
@@ -295,6 +339,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         suffix = _format_consequences(cons)
         msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
     db.add_character_history(user_id, "event", msg)
+    db.set_last_manual_event_ts(user_id)
     return {
         "event": {
             "id": event.get("id"),

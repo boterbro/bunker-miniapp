@@ -1,5 +1,19 @@
 import { useState, useEffect, useRef } from 'react'
-import { getCharacter, getShop, buyItem, triggerEvent, useItem, getCharacterHistory, regenHp } from '../lib/api'
+import {
+  getCharacter,
+  getShop,
+  buyItem,
+  triggerEvent,
+  useItem,
+  getCharacterHistory,
+  regenHp,
+  getAdminStatus,
+  getAdminEventChances,
+  adminResetEventCooldown,
+  getAdminPlayers,
+  getAdminPlayer,
+  updateAdminPlayer,
+} from '../lib/api'
 
 const ITEM_EMOJI = {
   суп: '🥫',
@@ -26,6 +40,15 @@ function formatHistoryTime(createdAt) {
   return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+function formatCooldown(sec) {
+  if (sec <= 0) return ''
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  if (h > 0) return `${h} ч ${m} мин`
+  if (m > 0) return `${m} мин`
+  return 'меньше минуты'
+}
+
 export default function Character() {
   const [character, setCharacter] = useState(null)
   const [shop, setShop] = useState([])
@@ -41,11 +64,30 @@ export default function Character() {
   const [historyItems, setHistoryItems] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyShowLoadingLabel, setHistoryShowLoadingLabel] = useState(false)
+  const [eventCooldownSec, setEventCooldownSec] = useState(0)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [showAdmin, setShowAdmin] = useState(false)
+  const [adminChances, setAdminChances] = useState([])
+  const [adminPlayers, setAdminPlayers] = useState([])
+  const [adminPlayerId, setAdminPlayerId] = useState('')
+  const [adminPlayer, setAdminPlayer] = useState(null)
+  const [adminPlayerEdit, setAdminPlayerEdit] = useState({ coins: '', health: '', hunger: '', thirst: '' })
+  const [adminLoading, setAdminLoading] = useState(false)
+  const [adminResetLoading, setAdminResetLoading] = useState(false)
   const historyScrollRef = useRef(null)
   const historyLoadingDelayRef = useRef(null)
   useEffect(() => {
     load()
   }, [])
+  useEffect(() => {
+    getAdminStatus().then(() => setIsAdmin(true)).catch(() => setIsAdmin(false))
+  }, [])
+
+  useEffect(() => {
+    if (eventCooldownSec <= 0) return
+    const t = setInterval(() => setEventCooldownSec((s) => (s <= 0 ? 0 : s - 1)), 1000)
+    return () => clearInterval(t)
+  }, [eventCooldownSec])
 
   async function load() {
     setLoading(true)
@@ -53,6 +95,7 @@ export default function Character() {
       const [char, shopRes] = await Promise.all([getCharacter(), getShop()])
       setCharacter(char)
       setShop(shopRes.items || [])
+      setEventCooldownSec(char?.event_cooldown_remaining_sec ?? 0)
     } catch {
       setCharacter(null)
       setShop([])
@@ -105,8 +148,11 @@ export default function Character() {
       setEventResult(res)
       if (res.character) setCharacter(res.character)
       else if (res.died) load()
+      if (res?.character) setEventCooldownSec(6 * 3600)
     } catch (e) {
       alert(e.message)
+      if (e.cooldownRemainingSec != null) setEventCooldownSec(e.cooldownRemainingSec)
+      load()
     } finally {
       setEventLoading(false)
     }
@@ -145,7 +191,8 @@ export default function Character() {
     if (!tg?.BackButton) return
     tg.BackButton.show()
     const handleBack = () => {
-      if (showHistory) setShowHistory(false)
+      if (showAdmin) setShowAdmin(false)
+      else if (showHistory) setShowHistory(false)
       else if (showShop) setShowShop(false)
       else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
@@ -156,7 +203,83 @@ export default function Character() {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showHistory, showShop, inventoryExpanded, eventResult])
+  }, [showAdmin, showHistory, showShop, inventoryExpanded, eventResult])
+
+  async function loadAdminChances() {
+    setAdminLoading(true)
+    try {
+      const r = await getAdminEventChances()
+      setAdminChances(r.chances || [])
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminLoading(false)
+    }
+  }
+  async function loadAdminPlayers() {
+    setAdminLoading(true)
+    try {
+      const r = await getAdminPlayers()
+      setAdminPlayers(r.players || [])
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminLoading(false)
+    }
+  }
+  async function handleAdminResetCooldown() {
+    setAdminResetLoading(true)
+    try {
+      await adminResetEventCooldown()
+      setEventCooldownSec(0)
+      load()
+      alert('Кулдаун сброшен')
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminResetLoading(false)
+    }
+  }
+  async function loadAdminPlayer() {
+    const id = adminPlayerId.trim()
+    if (!id) return
+    setAdminLoading(true)
+    setAdminPlayer(null)
+    try {
+      const r = await getAdminPlayer(Number(id))
+      setAdminPlayer(r)
+      setAdminPlayerEdit({
+        coins: String(r.coins ?? 0),
+        health: String(r.health ?? 10),
+        hunger: String(r.hunger ?? 10),
+        thirst: String(r.thirst ?? 10),
+      })
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminLoading(false)
+    }
+  }
+  async function saveAdminPlayer() {
+    if (!adminPlayer) return
+    const id = adminPlayer.user_id
+    const patch = {}
+    if (adminPlayerEdit.coins !== '') patch.coins = parseInt(adminPlayerEdit.coins, 10)
+    if (adminPlayerEdit.health !== '') patch.health = parseInt(adminPlayerEdit.health, 10)
+    if (adminPlayerEdit.hunger !== '') patch.hunger = parseInt(adminPlayerEdit.hunger, 10)
+    if (adminPlayerEdit.thirst !== '') patch.thirst = parseInt(adminPlayerEdit.thirst, 10)
+    if (Object.keys(patch).length === 0) return
+    setAdminLoading(true)
+    try {
+      const r = await updateAdminPlayer(id, patch)
+      setAdminPlayer((p) => (p ? { ...p, ...r } : null))
+      load()
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminLoading(false)
+    }
+  }
 
   const inventory = character?.inventory || []
   const inventoryCount = inventory.reduce((s, it) => s + (it.quantity || 0), 0)
@@ -241,7 +364,21 @@ export default function Character() {
 
       <div className="character-actions">
         <button type="button" className="character-btn island" onClick={() => setShowShop(true)}>🛒 Магазин</button>
-        <button type="button" className="character-btn island" onClick={handleEvent} disabled={eventLoading}>{eventLoading ? '…' : '🎲 Событие'}</button>
+        <button
+          type="button"
+          className="character-btn island"
+          onClick={handleEvent}
+          disabled={eventLoading || eventCooldownSec > 0}
+        >
+          {eventLoading ? '…' : eventCooldownSec > 0
+            ? `🎲 Событие (через ${formatCooldown(eventCooldownSec)})`
+            : '🎲 Событие'}
+        </button>
+        {isAdmin && (
+          <button type="button" className="character-btn island character-admin-btn" onClick={() => setShowAdmin(true)}>
+            Админ панель
+          </button>
+        )}
       </div>
 
       {eventResult && (
@@ -307,6 +444,107 @@ export default function Character() {
               ))}
             </ul>
             <button type="button" className="character-btn character-btn-secondary" onClick={() => setShowShop(false)}>Закрыть</button>
+          </div>
+        </div>
+      )}
+
+      {showAdmin && (
+        <div className="character-admin-overlay" onClick={() => setShowAdmin(false)}>
+          <div className="card island character-admin-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="character-admin-head">
+              <h3 style={{ margin: 0 }}>Админ панель</h3>
+              <button type="button" className="character-admin-close" onClick={() => setShowAdmin(false)} aria-label="Закрыть">✕</button>
+            </div>
+
+            <section className="character-admin-section">
+              <h4 className="character-admin-section-title">Шансы событий</h4>
+              <button type="button" className="character-btn character-btn-sm" onClick={loadAdminChances} disabled={adminLoading}>
+                {adminLoading ? '…' : 'Обновить'}
+              </button>
+              {adminChances.length > 0 && (
+                <div className="character-admin-table-wrap">
+                  <table className="character-admin-table">
+                    <thead>
+                      <tr><th>Событие</th><th>Шанс %</th></tr>
+                    </thead>
+                    <tbody>
+                      {adminChances.map((c) => (
+                        <tr key={c.name}><td>{c.name}</td><td>{c.chance_percent}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className="character-admin-section">
+              <h4 className="character-admin-section-title">Кулдаун кнопки «Событие»</h4>
+              <button type="button" className="character-btn character-btn-sm" onClick={handleAdminResetCooldown} disabled={adminResetLoading}>
+                {adminResetLoading ? '…' : 'Сбросить кулдаун'}
+              </button>
+            </section>
+
+            <section className="character-admin-section">
+              <h4 className="character-admin-section-title">Игроки</h4>
+              <button type="button" className="character-btn character-btn-sm" onClick={loadAdminPlayers} disabled={adminLoading}>
+                {adminLoading ? '…' : 'Загрузить список'}
+              </button>
+              {adminPlayers.length > 0 && (
+                <div className="character-admin-table-wrap">
+                  <table className="character-admin-table">
+                    <thead>
+                      <tr><th>user_id</th><th>username</th></tr>
+                    </thead>
+                    <tbody>
+                      {adminPlayers.map((p) => (
+                        <tr key={p.user_id}><td>{p.user_id}</td><td>{p.username || '—'}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className="character-admin-section">
+              <h4 className="character-admin-section-title">Игрок по ID</h4>
+              <div className="character-admin-player-search">
+                <input
+                  type="text"
+                  placeholder="user_id"
+                  value={adminPlayerId}
+                  onChange={(e) => setAdminPlayerId(e.target.value)}
+                  className="character-admin-input"
+                />
+                <button type="button" className="character-btn character-btn-sm" onClick={loadAdminPlayer} disabled={adminLoading}>
+                  {adminLoading ? '…' : 'Загрузить'}
+                </button>
+              </div>
+              {adminPlayer && (
+                <div className="character-admin-player-detail">
+                  <p><strong>{adminPlayer.username || adminPlayer.profile_name || '—'}</strong> (id: {adminPlayer.user_id})</p>
+                  <p>Монеты: {adminPlayer.coins} · HP: {adminPlayer.health}/10 · Голод: {adminPlayer.hunger}/10 · Жажда: {adminPlayer.thirst}/10</p>
+                  <div className="character-admin-edit-row">
+                    <label>Монеты <input type="number" min="0" value={adminPlayerEdit.coins} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, coins: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
+                    <label>HP <input type="number" min="0" max="10" value={adminPlayerEdit.health} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, health: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
+                    <label>Голод <input type="number" min="0" max="10" value={adminPlayerEdit.hunger} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, hunger: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
+                    <label>Жажда <input type="number" min="0" max="10" value={adminPlayerEdit.thirst} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, thirst: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
+                  </div>
+                  <button type="button" className="character-btn character-btn-sm" onClick={saveAdminPlayer} disabled={adminLoading}>Сохранить</button>
+                  <h5 style={{ marginTop: 12, marginBottom: 6 }}>Задачи</h5>
+                  <ul className="character-admin-task-list">
+                    {(adminPlayer.tasks || []).length === 0 ? <li className="text-muted">Нет задач</li> : (adminPlayer.tasks || []).map((t) => (
+                      <li key={t.id}><span className={t.status === 'completed' ? 'task-title-done' : ''}>{t.title}</span> — {t.deadline} ({t.status})</li>
+                    ))}
+                  </ul>
+                  <h5 style={{ marginTop: 12, marginBottom: 6 }}>Инвентарь</h5>
+                  <ul className="character-admin-task-list">
+                    {(adminPlayer.inventory || []).length === 0 ? <li className="text-muted">Пусто</li> : (adminPlayer.inventory || []).map((it) => (
+                      <li key={it.item_name}>{it.item_name} × {it.quantity}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
           </div>
         </div>
       )}

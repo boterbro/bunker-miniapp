@@ -42,6 +42,14 @@ export async function api(path, options = {}) {
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
     let msg = err.detail
+    if (typeof msg === 'object' && msg !== null && msg.code === 'cooldown' && typeof msg.cooldown_remaining_sec === 'number') {
+      const sec = msg.cooldown_remaining_sec
+      const h = Math.floor(sec / 3600)
+      const m = Math.floor((sec % 3600) / 60)
+      const e = new Error(`Время ещё не прошло. Осталось: ${h} ч ${m} мин`)
+      e.cooldownRemainingSec = sec
+      throw e
+    }
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
     if (typeof msg !== 'string' || !msg) {
       if (res.status === 401) msg = 'Не авторизован. Откройте приложение из Telegram и проверьте BOT_TOKEN на сервере.'
@@ -150,4 +158,35 @@ export function getCharacterHistory() {
 
 export function regenHp() {
   return api('/api/character/regen', { method: 'POST' })
+}
+
+export function getAdminStatus() {
+  return api('/api/admin/me')
+}
+
+export function getAdminEventChances(userId = null) {
+  const q = userId != null ? `?user_id=${userId}` : ''
+  return api(`/api/admin/event-chances${q}`)
+}
+
+export function adminResetEventCooldown(userId = null) {
+  return api('/api/admin/reset-event-cooldown', {
+    method: 'POST',
+    body: JSON.stringify(userId != null ? { user_id: userId } : {}),
+  })
+}
+
+export function getAdminPlayers() {
+  return api('/api/admin/players')
+}
+
+export function getAdminPlayer(userId) {
+  return api(`/api/admin/player/${userId}`)
+}
+
+export function updateAdminPlayer(userId, patch) {
+  return api(`/api/admin/player/${userId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  })
 }
