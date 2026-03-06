@@ -15,6 +15,30 @@ from app.deps import get_user_id
 
 router = APIRouter()
 
+# Краткие подписи для последствий в истории
+CONSEQUENCE_LABELS = {
+    "health": "HP",
+    "hunger": "голод",
+    "thirst": "жажда",
+    "soup": "суп",
+    "water": "вода",
+    "coins": "монет",
+}
+
+
+def _format_consequences(cons: dict) -> str:
+    """Форматирует последствия для истории: (-2 HP, -3 суп, +15 монет)."""
+    if not cons:
+        return ""
+    parts = []
+    for key, delta in cons.items():
+        label = CONSEQUENCE_LABELS.get(key, key)
+        if delta < 0:
+            parts.append(f"{delta} {label}")
+        else:
+            parts.append(f"+{delta} {label}")
+    return "(" + ", ".join(parts) + ")"
+
 
 def _get_food_price_for_player(user_id: int) -> int:
     """Цена супа/воды по количеству задач на сегодня."""
@@ -108,12 +132,15 @@ def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Нет в инвентаре")
     if body.item_id == "soup":
         db.change_hunger(user_id, 2)
+        effect = "(+2 голод)"
     elif body.item_id == "water":
         db.change_thirst(user_id, 2)
+        effect = "(+2 жажда)"
     else:  # medkit
         db.change_health(user_id, 3)
+        effect = "(+3 HP)"
     db.change_inventory(user_id, item_name, -1)
-    db.add_character_history(user_id, "use", f"Использовано: {item_name}")
+    db.add_character_history(user_id, "use", f"Использовано: {item_name} {effect}")
     player = db.get_player(user_id)
     return {
         "ok": True,
@@ -190,7 +217,13 @@ def trigger_event(user_id: int = Depends(get_user_id)):
             "inventory": db.get_inventory(user_id),
         }
     event_name = event.get("name", "Событие")
-    db.add_character_history(user_id, "event", f"{event_name}: {text}")
+    if result == "prevented":
+        msg = f"{event_name}: {text} (избежано)"
+    else:
+        cons = event.get("consequences", {})
+        suffix = _format_consequences(cons)
+        msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
+    db.add_character_history(user_id, "event", msg)
     return {
         "event": {
             "id": event.get("id"),
