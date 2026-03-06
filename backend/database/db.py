@@ -296,7 +296,7 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            '''SELECT id, title, category, deadline, status, order_index, remind_at, is_important
+            '''SELECT id, title, category, deadline, status, order_index, is_important
                FROM tasks WHERE user_id = ? ORDER BY deadline ASC, order_index ASC''',
             (user_id,),
         )
@@ -311,34 +311,9 @@ class Database:
                 "deadline": row[3],
                 "status": row[4],
                 "order_index": row[5] if len(row) > 5 else 0,
-                "remind_at": row[6] if len(row) > 6 else None,
-                "is_important": bool((row[7] if len(row) > 7 else 0)),
+                "is_important": bool((row[6] if len(row) > 6 else 0)),
             })
         return result
-
-    def get_tasks_with_reminders(self) -> List[Dict[str, Any]]:
-        """Все активные задачи с напоминанием и timezone пользователя (для крона)."""
-        conn = sqlite3.connect(self.db_path)
-        cursor = conn.cursor()
-        cursor.execute(
-            """SELECT t.id, t.user_id, t.title, t.deadline, t.remind_at, COALESCE(p.timezone, 'Europe/Moscow')
-               FROM tasks t
-               JOIN players p ON t.user_id = p.user_id
-               WHERE t.remind_at IS NOT NULL AND t.remind_at != '' AND t.status = 'active'"""
-        )
-        rows = cursor.fetchall()
-        conn.close()
-        return [
-            {
-                "task_id": row[0],
-                "user_id": row[1],
-                "title": row[2],
-                "deadline": row[3],
-                "remind_at": row[4],
-                "timezone": row[5] or "Europe/Moscow",
-            }
-            for row in rows
-        ]
 
     def add_task(
         self,

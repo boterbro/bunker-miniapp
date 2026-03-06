@@ -1,8 +1,7 @@
 """API задач: список по дате, создание, обновление, удаление, порядок, статистика по дням."""
-import os
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from database.db import db
@@ -10,18 +9,12 @@ from app.deps import get_user_id
 
 router = APIRouter()
 
-try:
-    import pytz
-except ImportError:
-    pytz = None
-
 
 class CreateTaskBody(BaseModel):
     title: str
     category: str = ""
     deadline: str
     order_index: int = 0
-    remind_at: str | None = None
     is_important: bool = False
     subtasks: list[str] = []
 
@@ -36,7 +29,6 @@ class UpdateTaskBody(BaseModel):
     deadline: str | None = None
     status: str | None = None
     order_index: int | None = None
-    remind_at: str | None = None
     is_important: bool | None = None
 
 
@@ -87,7 +79,6 @@ def create_task(body: CreateTaskBody, user_id: int = Depends(get_user_id)):
             body.category.strip(),
             body.deadline,
             order_index=body.order_index,
-            remind_at=body.remind_at,
             is_important=body.is_important,
         )
         for i, st in enumerate(body.subtasks):
@@ -118,7 +109,6 @@ def update_task(task_id: int, body: UpdateTaskBody, user_id: int = Depends(get_u
         deadline=body.deadline,
         status=body.status,
         order_index=body.order_index,
-        remind_at=body.remind_at,
         is_important=body.is_important,
     )
     if not ok:
@@ -186,75 +176,3 @@ def patch_subtask(
     if not ok:
         raise HTTPException(status_code=404, detail="Subtask not found")
     return {"ok": True}
-
-
-def _parse_remind_time(hhmm: str) -> tuple[int, int] | None:
-    """Возвращает (hour, minute) или None."""
-    if not hhmm or ":" not in hhmm:
-        return None
-    parts = hhmm.strip().split(":")
-    if len(parts) != 2:
-        return None
-    try:
-        h, m = int(parts[0]), int(parts[1])
-        if 0 <= h <= 23 and 0 <= m <= 59:
-            return (h, m)
-    except ValueError:
-        pass
-    return None
-
-
-@router.get("/reminders-due")
-def get_reminders_due(x_cron_secret: str | None = Header(None, alias="X-Cron-Secret")):
-    """
-    Список напоминаний, которые нужно отправить сейчас (для крона/бота).
-    Время напоминания считается в часовом поясе пользователя (deadline день + remind_at время).
-    Если задан CRON_SECRET в env — заголовок X-Cron-Secret обязателен.
-    """
-    cron_secret = os.getenv("CRON_SECRET")
-    if cron_secret and x_cron_secret != cron_secret:
-        raise HTTPException(status_code=403, detail="Invalid or missing X-Cron-Secret")
-    rows = db.get_tasks_with_reminders()
-    due = []
-    if pytz:
-        now_utc = datetime.now(pytz.UTC)
-    else:
-        now_utc = datetime.utcnow()
-    for r in rows:
-        deadline_str = r.get("deadline") or ""
-        remind_at_str = (r.get("remind_at") or "").strip()
-        tz_str = (r.get("timezone") or "Europe/Moscow").strip() or "Europe/Moscow"
-        parsed = _parse_remind_time(remind_at_str)
-        if not parsed or len(deadline_str) != 10:
-            continue
-        year, month, day = deadline_str[:4], deadline_str[5:7], deadline_str[8:10]
-        try:
-            y, m, d = int(year), int(month), int(day)
-        except ValueError:
-            continue
-        h, mi = parsed
-        if pytz:
-            try:
-                tz = pytz.timezone(tz_str)
-                local_dt = datetime(y, m, d, h, mi, 0)
-                # localize in user TZ
-                local_dt = tz.localize(local_dt)
-                utc_dt = local_dt.astimezone(pytz.UTC)
-                if now_utc >= utc_dt:
-                    due.append({
-                        "user_id": r["user_id"],
-                        "task_id": r["task_id"],
-                        "title": r["title"],
-                    })
-            except Exception:
-                continue
-        else:
-            # без pytz считаем время как UTC (нет конвертации по TZ)
-            utc_dt = datetime(y, m, d, h, mi, 0)
-            if now_utc >= utc_dt:
-                due.append({
-                    "user_id": r["user_id"],
-                    "task_id": r["task_id"],
-                    "title": r["title"],
-                })
-    return {"reminders": due}

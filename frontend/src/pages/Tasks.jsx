@@ -12,16 +12,6 @@ import {
   patchSubtask,
 } from '../lib/api'
 
-const REMIND_TIMES = (() => {
-  const out = []
-  for (let h = 0; h < 24; h++) {
-    for (let m = 0; m < 60; m += 30) {
-      out.push(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`)
-    }
-  }
-  return out
-})()
-
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const MONTHS = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split(' ')
 
@@ -48,15 +38,6 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
   const [subtasks, setSubtasks] = useState([])
   const [newTitle, setNewTitle] = useState('')
   const [loading, setLoading] = useState(true)
-  const [remindEnabled, setRemindEnabled] = useState(!!task?.remind_at)
-  const [remindTime, setRemindTime] = useState(task?.remind_at || '09:00')
-  const [remindSaving, setRemindSaving] = useState(false)
-
-  useEffect(() => {
-    if (!task) return
-    setRemindEnabled(!!task.remind_at)
-    setRemindTime(task.remind_at || '09:00')
-  }, [task?.id, task?.remind_at])
 
   useEffect(() => {
     if (!task) return
@@ -85,18 +66,6 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
     }
   }
 
-  async function saveReminder() {
-    setRemindSaving(true)
-    try {
-      await updateTask(task.id, { remind_at: remindEnabled ? remindTime : null })
-      onRefresh()
-    } catch (err) {
-      alert(err.message)
-    } finally {
-      setRemindSaving(false)
-    }
-  }
-
   if (!task) return null
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -106,48 +75,6 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
           <button type="button" className="task-detail-close" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
         <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
-        <div className="task-detail-remind-row">
-          <label className="task-detail-remind-label">
-            <input
-              type="checkbox"
-              checked={remindEnabled}
-              onChange={async (e) => {
-                const on = e.target.checked
-                setRemindEnabled(on)
-                if (!on) {
-                  setRemindSaving(true)
-                  try {
-                    await updateTask(task.id, { remind_at: null })
-                    onRefresh()
-                  } catch (err) {
-                    alert(err.message)
-                    setRemindEnabled(true)
-                  } finally {
-                    setRemindSaving(false)
-                  }
-                }
-              }}
-              className="task-detail-remind-checkbox"
-            />
-            <span>Напоминание</span>
-          </label>
-          {remindEnabled && (
-            <>
-              <select
-                value={remindTime}
-                onChange={(e) => setRemindTime(e.target.value)}
-                className="task-detail-remind-time"
-              >
-                {REMIND_TIMES.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </select>
-              <button type="button" className="task-btn task-btn-sm" onClick={saveReminder} disabled={remindSaving}>
-                {remindSaving ? '…' : 'Ок'}
-              </button>
-            </>
-          )}
-        </div>
         {loading ? <p className="text-muted task-detail-loading">Загрузка...</p> : (
           <ul className="subtask-list subtask-list-mini">
             {subtasks.map((s) => (
