@@ -7,8 +7,12 @@ export function initTelegram() {
   tg.ready()
   tg.expand()
   if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes()
-  const bgColor = tg.themeParams?.bg_color || '#0d0d0d'
+  const bgColor = '#0d0d0d'
   if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bgColor)
+  if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(bgColor)
+  setTimeout(() => {
+    if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(bgColor)
+  }, 100)
   if (tg.themeParams) {
     const p = tg.themeParams
     const root = document.documentElement

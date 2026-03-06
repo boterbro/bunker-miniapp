@@ -132,6 +132,10 @@ export function buyItem(itemId) {
   return api('/api/character/shop/buy', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
 }
 
+export function useItem(itemId) {
+  return api('/api/character/use', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+}
+
 export function triggerEvent() {
   return api('/api/character/event', { method: 'POST' })
 }

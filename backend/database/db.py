@@ -386,10 +386,13 @@ class Database:
         if not row or row[0] != 'active':
             conn.close()
             return
-        cursor.execute('UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?', ('completed', task_id, user_id))
-        if row[1] == 0:
+        add_coins = row[1] == 0
+        cursor.execute(
+            'UPDATE tasks SET status = ?, coins_awarded = 1 WHERE id = ? AND user_id = ?',
+            ('completed', task_id, user_id),
+        )
+        if add_coins:
             cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
-            cursor.execute('UPDATE tasks SET coins_awarded = 1 WHERE id = ? AND user_id = ?', (task_id, user_id))
         conn.commit()
         conn.close()
 

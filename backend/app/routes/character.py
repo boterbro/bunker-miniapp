@@ -93,6 +93,40 @@ class BuyItemBody(BaseModel):
     item_id: str
 
 
+class UseItemBody(BaseModel):
+    item_id: str  # soup, water, medkit
+
+
+@router.post("/use")
+def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
+    """Использовать предмет: суп (+2 голод), вода (+2 жажда), аптечка (+3 здоровье)."""
+    if body.item_id not in ("soup", "water", "medkit"):
+        raise HTTPException(status_code=400, detail="Можно использовать только суп, воду или аптечку")
+    item_name = ITEM_ID_TO_DB_NAME[body.item_id]
+    qty = db.get_item_quantity(user_id, item_name)
+    if qty < 1:
+        raise HTTPException(status_code=400, detail="Нет в инвентаре")
+    if body.item_id == "soup":
+        db.change_hunger(user_id, 2)
+    elif body.item_id == "water":
+        db.change_thirst(user_id, 2)
+    else:  # medkit
+        db.change_health(user_id, 3)
+    db.change_inventory(user_id, item_name, -1)
+    player = db.get_player(user_id)
+    return {
+        "ok": True,
+        "item": item_name,
+        "character": {
+            "coins": player.get("coins", 0),
+            "health": player.get("health", 10),
+            "hunger": player.get("hunger", 10),
+            "thirst": player.get("thirst", 10),
+            "inventory": db.get_inventory(user_id),
+        },
+    }
+
+
 @router.post("/shop/buy")
 def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
     """Купить предмет. item_id: soup, water, flashlight, gasmask, trap, toolkit, medkit."""
