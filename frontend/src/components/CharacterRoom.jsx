@@ -77,6 +77,9 @@ function RoomImage({ href, x, y, width, height, fallback }) {
 
 const CHARACTER_SIZE = { w: 24, h: 32 }
 
+/** Включить координатную сетку поверх сцены (для настройки масштаба и позиций) */
+const SHOW_COORD_GRID = true
+
 export default function CharacterRoom({
   inventory = [],
   textureBase = '',
@@ -376,6 +379,28 @@ export default function CharacterRoom({
             {slot === 1 && <line x1="0" y1="6" x2="0" y2="16" stroke="#505050" strokeWidth="1.5" />}
             {slot === 2 && null}
             {slot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
+          </g>
+        )}
+
+        {/* Координатная сетка поверх всего (viewBox 0 0 360 200) */}
+        {SHOW_COORD_GRID && (
+          <g className="character-room-grid" aria-hidden>
+            {/* Вертикальные линии (шаг 30) */}
+            {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360].map((x) => (
+              <line key={`v-${x}`} x1={x} y1={0} x2={x} y2={200} stroke="rgba(0,200,255,0.4)" strokeWidth="0.3" />
+            ))}
+            {/* Горизонтальные линии (шаг 25) */}
+            {[0, 25, 50, 75, 100, 125, 150, 175, 200].map((y) => (
+              <line key={`h-${y}`} x1={0} y1={y} x2={360} y2={y} stroke="rgba(0,200,255,0.4)" strokeWidth="0.3" />
+            ))}
+            {/* Подписи по X (снизу) */}
+            {[0, 60, 120, 180, 240, 300, 360].map((x) => (
+              <text key={`tx-${x}`} x={x} y={197} textAnchor="middle" fill="rgba(0,220,255,0.9)" fontSize="5" fontFamily="sans-serif">{x}</text>
+            ))}
+            {/* Подписи по Y (слева) */}
+            {[0, 50, 100, 150, 200].map((y) => (
+              <text key={`ty-${y}`} x={4} y={y + 3} textAnchor="start" fill="rgba(0,220,255,0.9)" fontSize="5" fontFamily="sans-serif">{y}</text>
+            ))}
           </g>
         )}
       </svg>
