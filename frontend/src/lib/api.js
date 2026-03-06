@@ -1,0 +1,112 @@
+/**
+ * API-клиент для Mini App. Все запросы отправляют initData в заголовке.
+ */
+
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
+function getInitData() {
+  if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
+    return window.Telegram.WebApp.initData
+  }
+  return ''
+}
+
+export async function api(path, options = {}) {
+  const initData = getInitData()
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Telegram-Init-Data': initData,
+      ...options.headers,
+    },
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }))
+    throw new Error(err.detail || res.statusText)
+  }
+  return res.json()
+}
+
+export function getMe() {
+  return api('/me')
+}
+
+export function getTasks(params = {}) {
+  const q = new URLSearchParams(params).toString()
+  return api(`/api/tasks${q ? `?${q}` : ''}`)
+}
+
+export function getTasksStats(dateFrom, dateTo) {
+  const q = new URLSearchParams({ date_from: dateFrom, date_to: dateTo }).toString()
+  return api(`/api/tasks/stats?${q}`)
+}
+
+export function createTask(body) {
+  return api('/api/tasks', { method: 'POST', body: JSON.stringify(body) })
+}
+
+export function updateTask(id, patch) {
+  return api(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+export function completeTask(id) {
+  return api(`/api/tasks/${id}/complete`, { method: 'POST' })
+}
+
+export function deleteTask(id) {
+  return api(`/api/tasks/${id}`, { method: 'DELETE' })
+}
+
+export function reorderTasks(taskIds) {
+  return api('/api/tasks/reorder', { method: 'POST', body: JSON.stringify({ task_ids: taskIds }) })
+}
+
+export function getSubtasks(taskId) {
+  return api(`/api/tasks/${taskId}/subtasks`)
+}
+
+export function addSubtask(taskId, title) {
+  return api(`/api/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify({ title }) })
+}
+
+export function patchSubtask(taskId, subtaskId, patch) {
+  return api(`/api/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+export function getProfile() {
+  return api('/api/profile')
+}
+
+export function updateProfile(patch) {
+  return api('/api/profile', { method: 'PATCH', body: JSON.stringify(patch) })
+}
+
+export function getOverdueTasks() {
+  return api('/api/profile/overdue')
+}
+
+export function getAnalyticsWeek(weekStart) {
+  const q = weekStart ? `?week_start=${weekStart}` : ''
+  return api(`/api/analytics/week${q}`)
+}
+
+export function getAnalyticsDay(day) {
+  return api(`/api/analytics/day?day=${day}`)
+}
+
+export function getCharacter() {
+  return api('/api/character')
+}
+
+export function getShop() {
+  return api('/api/character/shop')
+}
+
+export function buyItem(itemId) {
+  return api('/api/character/shop/buy', { method: 'POST', body: JSON.stringify({ item_id: itemId }) })
+}
+
+export function triggerEvent() {
+  return api('/api/character/event', { method: 'POST' })
+}

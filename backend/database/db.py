@@ -1,0 +1,494 @@
+"""
+SQLite БД: players, tasks, inventory. Схема совместима с ботом «Бункер».
+"""
+import sqlite3
+from collections import defaultdict
+from datetime import date
+from typing import Any, Dict, List
+
+from config import DB_PATH, get_moscow_regen_date
+
+
+class Database:
+    def __init__(self, db_path: str):
+        self.db_path = db_path
+        self.init_db()
+
+    def init_db(self):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS players (
+                user_id INTEGER PRIMARY KEY,
+                coins INTEGER DEFAULT 50,
+                health INTEGER DEFAULT 10,
+                hunger INTEGER DEFAULT 10,
+                thirst INTEGER DEFAULT 10,
+                day_planned_tasks INTEGER DEFAULT 0,
+                username TEXT,
+                last_manual_event_ts TEXT,
+                day_planned_tasks_fixed_date TEXT,
+                life_started_at TEXT,
+                last_event_id INTEGER,
+                last_auto_event_date TEXT,
+                last_hp_regen_date TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute('''CREATE TABLE IF NOT EXISTS inventory 
+            (id INTEGER PRIMARY KEY, user_id INTEGER, item_name TEXT, quantity INTEGER DEFAULT 1)''')
+        cursor.execute('''CREATE TABLE IF NOT EXISTS tasks 
+            (id INTEGER PRIMARY KEY, user_id INTEGER, title TEXT, category TEXT, deadline DATE, status TEXT DEFAULT 'active')''')
+        cursor.execute('PRAGMA table_info(players)')
+        columns = [row[1] for row in cursor.fetchall()]
+        if 'username' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN username TEXT')
+        if 'last_manual_event_ts' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN last_manual_event_ts TEXT')
+        if 'day_planned_tasks_fixed_date' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN day_planned_tasks_fixed_date TEXT')
+        if 'life_started_at' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN life_started_at TEXT')
+        if 'last_event_id' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN last_event_id INTEGER')
+        if 'last_auto_event_date' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN last_auto_event_date TEXT')
+        if 'last_hp_regen_date' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN last_hp_regen_date TEXT')
+        if 'timezone' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN timezone TEXT')
+        if 'email' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN email TEXT')
+        if 'profile_name' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN profile_name TEXT')
+        cursor.execute('PRAGMA table_info(tasks)')
+        task_cols = [row[1] for row in cursor.fetchall()]
+        if 'order_index' not in task_cols:
+            cursor.execute('ALTER TABLE tasks ADD COLUMN order_index INTEGER DEFAULT 0')
+        if 'remind_at' not in task_cols:
+            cursor.execute('ALTER TABLE tasks ADD COLUMN remind_at TEXT')
+        if 'is_important' not in task_cols:
+            cursor.execute('ALTER TABLE tasks ADD COLUMN is_important INTEGER DEFAULT 0')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS subtasks (
+                id INTEGER PRIMARY KEY,
+                task_id INTEGER NOT NULL,
+                title TEXT NOT NULL,
+                completed INTEGER DEFAULT 0,
+                order_index INTEGER DEFAULT 0,
+                FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+            )
+        ''')
+        conn.commit()
+        conn.close()
+
+    def create_player(self, user_id: int, username: str):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        bunker_date = get_moscow_regen_date()
+        cursor.execute(
+            'INSERT OR IGNORE INTO players (user_id, username, life_started_at) VALUES (?, ?, ?)',
+            (user_id, username, bunker_date),
+        )
+        cursor.execute(
+            'UPDATE players SET life_started_at = ?, username = ? WHERE user_id = ? AND life_started_at IS NULL',
+            (bunker_date, username, user_id),
+        )
+        conn.commit()
+        conn.close()
+
+    def get_profile(self, user_id: int) -> Dict[str, Any] | None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT username, profile_name, timezone, email, created_at FROM players WHERE user_id = ?',
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        conn.close()
+        if not row:
+            return None
+        return {
+            "username": row[0] or "",
+            "profile_name": row[1] or "",
+            "timezone": row[2] or "Europe/Moscow",
+            "email": row[3] or "",
+            "created_at": row[4] or "",
+        }
+
+    def update_profile(
+        self,
+        user_id: int,
+        *,
+        profile_name: str | None = None,
+        timezone: str | None = None,
+        email: str | None = None,
+    ) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        updates, args = [], []
+        if profile_name is not None:
+            updates.append("profile_name = ?")
+            args.append(profile_name)
+        if timezone is not None:
+            updates.append("timezone = ?")
+            args.append(timezone)
+        if email is not None:
+            updates.append("email = ?")
+            args.append(email)
+        if updates:
+            args.append(user_id)
+            cursor.execute(f"UPDATE players SET {', '.join(updates)} WHERE user_id = ?", args)
+        conn.commit()
+        conn.close()
+
+    def get_player(self, user_id: int) -> Dict[str, Any] | None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT * FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        desc = cursor.description
+        conn.close()
+        if row and desc:
+            return dict(zip([c[0] for c in desc], row))
+        return None
+
+    def change_health(self, user_id: int, delta: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT health FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        if row is None:
+            conn.close()
+            return
+        new_value = max(0, min(10, row[0] + delta))
+        cursor.execute('UPDATE players SET health = ? WHERE user_id = ?', (new_value, user_id))
+        conn.commit()
+        conn.close()
+
+    def change_hunger(self, user_id: int, delta: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT hunger FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        if row is None:
+            conn.close()
+            return
+        new_value = max(0, min(10, row[0] + delta))
+        cursor.execute('UPDATE players SET hunger = ? WHERE user_id = ?', (new_value, user_id))
+        conn.commit()
+        conn.close()
+
+    def change_thirst(self, user_id: int, delta: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT thirst FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        if row is None:
+            conn.close()
+            return
+        new_value = max(0, min(10, row[0] + delta))
+        cursor.execute('UPDATE players SET thirst = ? WHERE user_id = ?', (new_value, user_id))
+        conn.commit()
+        conn.close()
+
+    def change_coins(self, user_id: int, delta: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT coins FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        if row is None:
+            conn.close()
+            return
+        new_value = max(0, row[0] + delta)
+        cursor.execute('UPDATE players SET coins = ? WHERE user_id = ?', (new_value, user_id))
+        conn.commit()
+        conn.close()
+
+    def set_last_manual_event_ts(self, user_id: int) -> None:
+        from datetime import datetime
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET last_manual_event_ts = ? WHERE user_id = ?', (datetime.utcnow().isoformat(), user_id))
+        conn.commit()
+        conn.close()
+
+    def get_inventory(self, user_id: int) -> List[Dict[str, Any]]:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT item_name, quantity FROM inventory WHERE user_id = ? ORDER BY item_name', (user_id,))
+        rows = cursor.fetchall()
+        conn.close()
+        return [{"item_name": r[0], "quantity": r[1]} for r in rows]
+
+    def get_item_quantity(self, user_id: int, item_name: str) -> int:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT quantity FROM inventory WHERE user_id = ? AND item_name = ?', (user_id, item_name))
+        row = cursor.fetchone()
+        conn.close()
+        return row[0] if row else 0
+
+    def change_inventory(self, user_id: int, item_name: str, delta: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT quantity FROM inventory WHERE user_id = ? AND item_name = ?', (user_id, item_name))
+        row = cursor.fetchone()
+        if row:
+            new_quantity = row[0] + delta
+            if new_quantity > 0:
+                cursor.execute('UPDATE inventory SET quantity = ? WHERE user_id = ? AND item_name = ?', (new_quantity, user_id, item_name))
+            else:
+                cursor.execute('DELETE FROM inventory WHERE user_id = ? AND item_name = ?', (user_id, item_name))
+        elif delta > 0:
+            cursor.execute('INSERT INTO inventory (user_id, item_name, quantity) VALUES (?, ?, ?)', (user_id, item_name, delta))
+        conn.commit()
+        conn.close()
+
+    def get_tasks_for_user(self, user_id: int) -> List[Dict[str, Any]]:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''SELECT id, title, category, deadline, status, order_index, remind_at, is_important
+               FROM tasks WHERE user_id = ? ORDER BY deadline ASC, order_index ASC''',
+            (user_id,),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        result = []
+        for row in rows:
+            result.append({
+                "id": row[0],
+                "title": row[1],
+                "category": row[2] or "",
+                "deadline": row[3],
+                "status": row[4],
+                "order_index": row[5] if len(row) > 5 else 0,
+                "remind_at": row[6] if len(row) > 6 else None,
+                "is_important": bool((row[7] if len(row) > 7 else 0)),
+            })
+        return result
+
+    def add_task(
+        self,
+        user_id: int,
+        title: str,
+        category: str,
+        deadline: str,
+        order_index: int = 0,
+        remind_at: str | None = None,
+        is_important: bool = False,
+    ) -> int:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''INSERT INTO tasks (user_id, title, category, deadline, status, order_index, remind_at, is_important)
+               VALUES (?, ?, ?, ?, 'active', ?, ?, ?)''',
+            (user_id, title, category or "", deadline, order_index, remind_at, 1 if is_important else 0),
+        )
+        task_id = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return task_id
+
+    def delete_task(self, user_id: int, task_id: int) -> bool:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM tasks WHERE id = ? AND user_id = ?", (task_id, user_id))
+        deleted = cursor.rowcount > 0
+        conn.commit()
+        conn.close()
+        return deleted
+
+    def update_task(
+        self,
+        user_id: int,
+        task_id: int,
+        *,
+        title: str | None = None,
+        category: str | None = None,
+        deadline: str | None = None,
+        status: str | None = None,
+        order_index: int | None = None,
+        remind_at: str | None = None,
+        is_important: bool | None = None,
+    ) -> bool:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        updates, args = [], []
+        if title is not None:
+            updates.append("title = ?")
+            args.append(title)
+        if category is not None:
+            updates.append("category = ?")
+            args.append(category)
+        if deadline is not None:
+            updates.append("deadline = ?")
+            args.append(deadline)
+        if status is not None:
+            updates.append("status = ?")
+            args.append(status)
+        if order_index is not None:
+            updates.append("order_index = ?")
+            args.append(order_index)
+        if remind_at is not None:
+            updates.append("remind_at = ?")
+            args.append(remind_at)
+        if is_important is not None:
+            updates.append("is_important = ?")
+            args.append(1 if is_important else 0)
+        if not updates:
+            conn.close()
+            return True
+        args.extend([task_id, user_id])
+        cursor.execute(f"UPDATE tasks SET {', '.join(updates)} WHERE id = ? AND user_id = ?", args)
+        ok = cursor.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
+
+    def set_tasks_order(self, user_id: int, task_ids: List[int]) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        for i, tid in enumerate(task_ids):
+            cursor.execute("UPDATE tasks SET order_index = ? WHERE id = ? AND user_id = ?", (i, tid, user_id))
+        conn.commit()
+        conn.close()
+
+    def get_tasks_stats_by_dates(self, user_id: int, date_from: str, date_to: str) -> Dict[str, Dict[str, int]]:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''SELECT deadline, status, COUNT(*) FROM tasks
+               WHERE user_id = ? AND deadline >= ? AND deadline <= ?
+               GROUP BY deadline, status''',
+            (user_id, date_from, date_to),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        by_date = defaultdict(lambda: {"total": 0, "completed": 0})
+        for deadline, status, cnt in rows:
+            by_date[deadline]["total"] += cnt
+            if status == "completed":
+                by_date[deadline]["completed"] += cnt
+        return dict(by_date)
+
+    def complete_task(self, user_id: int, task_id: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT status FROM tasks WHERE id = ? AND user_id = ?', (task_id, user_id))
+        row = cursor.fetchone()
+        if not row or row[0] != 'active':
+            conn.close()
+            return
+        cursor.execute('UPDATE tasks SET status = ? WHERE id = ? AND user_id = ?', ('completed', task_id, user_id))
+        cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
+        conn.commit()
+        conn.close()
+
+    def count_tasks_by_date(self, user_id: int, date_str: str) -> int:
+        """Количество активных задач на дату (для цен в магазине)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''SELECT COUNT(*) FROM tasks
+               WHERE user_id = ? AND deadline = ? AND status = 'active' ''',
+            (user_id, date_str),
+        )
+        (cnt,) = cursor.fetchone()
+        conn.close()
+        return int(cnt)
+
+    def set_day_planned_tasks_fixed(self, user_id: int, planned: int, date_str: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE players SET day_planned_tasks = ?, day_planned_tasks_fixed_date = ? WHERE user_id = ?',
+            (planned, date_str, user_id),
+        )
+        conn.commit()
+        conn.close()
+
+    def _task_belongs_to_user(self, task_id: int, user_id: int) -> bool:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT 1 FROM tasks WHERE id = ? AND user_id = ?', (task_id, user_id))
+        ok = cursor.fetchone() is not None
+        conn.close()
+        return ok
+
+    def get_subtasks(self, task_id: int, user_id: int) -> List[Dict[str, Any]]:
+        if not self._task_belongs_to_user(task_id, user_id):
+            return []
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT id, title, completed, order_index FROM subtasks WHERE task_id = ? ORDER BY order_index, id',
+            (task_id,),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [
+            {"id": r[0], "title": r[1], "completed": bool(r[2]), "order_index": r[3]}
+            for r in rows
+        ]
+
+    def add_subtask(self, task_id: int, user_id: int, title: str, order_index: int = 0) -> int | None:
+        if not self._task_belongs_to_user(task_id, user_id):
+            return None
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT INTO subtasks (task_id, title, completed, order_index) VALUES (?, ?, 0, ?)',
+            (task_id, title.strip(), order_index),
+        )
+        sid = cursor.lastrowid
+        conn.commit()
+        conn.close()
+        return sid
+
+    def set_subtask_completed(self, subtask_id: int, user_id: int, completed: bool) -> bool:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT task_id FROM subtasks WHERE id = ?', (subtask_id,))
+        row = cursor.fetchone()
+        conn.close()
+        if not row or not self._task_belongs_to_user(row[0], user_id):
+            return False
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE subtasks SET completed = ? WHERE id = ?', (1 if completed else 0, subtask_id))
+        ok = cursor.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
+
+    def get_last_event_id(self, user_id: int):
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('SELECT last_event_id FROM players WHERE user_id = ?', (user_id,))
+        row = cursor.fetchone()
+        conn.close()
+        return row[0] if row and row[0] is not None else None
+
+    def set_last_event_id(self, user_id: int, event_id: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET last_event_id = ? WHERE user_id = ?', (event_id, user_id))
+        conn.commit()
+        conn.close()
+
+    def resurrect_player(self, user_id: int) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM inventory WHERE user_id = ?', (user_id,))
+        bunker_date = get_moscow_regen_date()
+        cursor.execute(
+            'UPDATE players SET coins = 50, health = 10, hunger = 10, thirst = 10, life_started_at = ? WHERE user_id = ?',
+            (bunker_date, user_id),
+        )
+        conn.commit()
+        conn.close()
+
+
+db = Database(DB_PATH)

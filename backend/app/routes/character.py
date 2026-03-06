@@ -1,0 +1,171 @@
+"""API персонажа: статы, инвентарь, магазин, событие."""
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from database.db import db
+from mechanics.economy import calculate_food_price
+from mechanics.events import (
+    EVENTS_CONFIG,
+    select_event,
+    apply_event_to_player,
+)
+from app.deps import get_user_id
+
+router = APIRouter()
+
+
+def _get_food_price_for_player(user_id: int) -> int:
+    """Цена супа/воды по количеству задач на сегодня."""
+    player = db.get_player(user_id)
+    if not player:
+        return 15
+    today_str = date.today().isoformat()
+    fixed_date = player.get("day_planned_tasks_fixed_date")
+    if fixed_date != today_str:
+        planned = db.count_tasks_by_date(user_id, today_str)
+        db.set_day_planned_tasks_fixed(user_id, planned, today_str)
+        return calculate_food_price(planned)
+    planned = player.get("day_planned_tasks") or 0
+    return calculate_food_price(planned)
+
+
+# Товары магазина: item_id -> (item_name, price или None для динамической цены)
+SHOP_ITEMS = [
+    {"id": "soup", "name": "Суп", "emoji": "🥫", "price_dynamic": True},
+    {"id": "water", "name": "Вода", "emoji": "💧", "price_dynamic": True},
+    {"id": "flashlight", "name": "Фонарик", "emoji": "🔦", "price": 25},
+    {"id": "gasmask", "name": "Противогаз", "emoji": "😷", "price": 40},
+    {"id": "trap", "name": "Ловушка", "emoji": "🐭", "price": 20},
+    {"id": "toolkit", "name": "Ремкомплект", "emoji": "🛠", "price": 35},
+    {"id": "medkit", "name": "Аптечка", "emoji": "🩹", "price": 100},
+]
+
+ITEM_ID_TO_DB_NAME = {
+    "soup": "суп",
+    "water": "вода",
+    "flashlight": "фонарик",
+    "gasmask": "противогаз",
+    "trap": "ловушка",
+    "toolkit": "ремкомплект",
+    "medkit": "аптечка",
+}
+
+
+@router.get("")
+def get_character(user_id: int = Depends(get_user_id)):
+    """Статы персонажа и инвентарь. Создаёт игрока при первом заходе."""
+    player = db.get_player(user_id)
+    if not player:
+        db.create_player(user_id, "")
+        player = db.get_player(user_id)
+    inventory = db.get_inventory(user_id)
+    return {
+        "coins": player.get("coins", 0),
+        "health": player.get("health", 10),
+        "hunger": player.get("hunger", 10),
+        "thirst": player.get("thirst", 10),
+        "inventory": inventory,
+    }
+
+
+@router.get("/shop")
+def get_shop(user_id: int = Depends(get_user_id)):
+    """Список товаров с ценами (суп/вода — динамическая цена по задачам на сегодня)."""
+    food_price = _get_food_price_for_player(user_id)
+    items = []
+    for it in SHOP_ITEMS:
+        if it.get("price_dynamic"):
+            price = food_price
+        else:
+            price = it["price"]
+        items.append({
+            "id": it["id"],
+            "name": it["name"],
+            "emoji": it["emoji"],
+            "price": price,
+        })
+    return {"items": items}
+
+
+class BuyItemBody(BaseModel):
+    item_id: str
+
+
+@router.post("/shop/buy")
+def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
+    """Купить предмет. item_id: soup, water, flashlight, gasmask, trap, toolkit, medkit."""
+    if body.item_id not in ITEM_ID_TO_DB_NAME:
+        raise HTTPException(status_code=400, detail="Unknown item_id")
+    item_name = ITEM_ID_TO_DB_NAME[body.item_id]
+    # Цена
+    if body.item_id in ("soup", "water"):
+        price = _get_food_price_for_player(user_id)
+    else:
+        entry = next((it for it in SHOP_ITEMS if it["id"] == body.item_id), None)
+        price = entry["price"] if entry else 0
+    player = db.get_player(user_id)
+    if not player:
+        db.create_player(user_id, "")
+        player = db.get_player(user_id)
+    coins = player.get("coins", 0)
+    if coins < price:
+        raise HTTPException(status_code=400, detail="Not enough coins")
+    db.change_coins(user_id, -price)
+    db.change_inventory(user_id, item_name, 1)
+    return {"ok": True, "item": item_name, "coins_left": coins - price}
+
+
+@router.post("/event")
+def trigger_event(user_id: int = Depends(get_user_id)):
+    """
+    Получить случайное событие: применяются последствия (или тратится предмет).
+    При смерти (health <= 0) — воскрешение: монеты=50, статы=10, инвентарь очищен.
+    """
+    player = db.get_player(user_id)
+    if not player:
+        db.create_player(user_id, "")
+        player = db.get_player(user_id)
+    event = select_event(user_id)
+    result = apply_event_to_player(user_id, event)
+    # Проверка смерти
+    player = db.get_player(user_id)
+    health = player.get("health", 10)
+    died = health <= 0
+    if died:
+        db.resurrect_player(user_id)
+    # Текст ответа
+    if result == "prevented":
+        text = event.get("avoid_text", "Вы избежали последствий.")
+    else:
+        text = event.get("description", event.get("name", ""))
+        if died and event.get("death_flavor"):
+            text = event["death_flavor"]
+    character = None
+    if not died:
+        player = db.get_player(user_id)
+        character = {
+            "coins": player.get("coins", 0),
+            "health": player.get("health", 10),
+            "hunger": player.get("hunger", 10),
+            "thirst": player.get("thirst", 10),
+            "inventory": db.get_inventory(user_id),
+        }
+    return {
+        "event": {
+            "id": event.get("id"),
+            "name": event.get("name"),
+            "short": event.get("short"),
+        },
+        "result": result,
+        "died": died,
+        "text": text,
+        "character": character,
+    }
+
+
+@router.get("/events/list")
+def list_events():
+    """Список событий (для справки)."""
+    return {"events": [{"id": e["id"], "name": e["name"], "short": e["short"]} for e in EVENTS_CONFIG]}

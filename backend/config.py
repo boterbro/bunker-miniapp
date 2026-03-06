@@ -1,0 +1,32 @@
+"""
+Конфиг Mini App: токен бота (только для проверки initData), путь к БД.
+"""
+import os
+from datetime import datetime, timedelta
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+TOKEN = os.getenv("BOT_TOKEN", "")
+DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
+DB_PATH = os.path.join(DATA_DIR, "bunker.db")
+
+# Московское время для «бункер-дня» (реген HP после 3:00 МСК)
+try:
+    import pytz
+    MOSCOW = pytz.timezone("Europe/Moscow")
+except ImportError:
+    MOSCOW = None
+
+
+def get_moscow_regen_date() -> str:
+    """«День» для регена HP: сбрасывается после 3:00 МСК."""
+    if MOSCOW:
+        now = datetime.now(MOSCOW)
+    else:
+        now = datetime.utcnow()
+    d = now.date()
+    if now.hour < 3:
+        d = d - timedelta(days=1)
+    return d.isoformat()
