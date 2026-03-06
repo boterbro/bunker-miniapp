@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { getCharacter, getShop, buyItem, triggerEvent, useItem, getCharacterHistory } from '../lib/api'
+import { getCharacter, getShop, buyItem, triggerEvent, useItem, getCharacterHistory, regenHp } from '../lib/api'
 
 const ITEM_EMOJI = {
   суп: '🥫',
@@ -36,6 +36,7 @@ export default function Character() {
   const [eventLoading, setEventLoading] = useState(false)
   const [buyLoading, setBuyLoading] = useState(null)
   const [useLoading, setUseLoading] = useState(null)
+  const [regenLoading, setRegenLoading] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -81,6 +82,18 @@ export default function Character() {
       alert(e.message)
     } finally {
       setUseLoading(null)
+    }
+  }
+
+  async function handleRegen() {
+    setRegenLoading(true)
+    try {
+      const res = await regenHp()
+      if (res.character) setCharacter(res.character)
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setRegenLoading(false)
     }
   }
 
@@ -173,6 +186,11 @@ export default function Character() {
           <div><span className="character-stat-label">🍽 Голод</span><div className="character-stat-value">{loading ? '—' : (character?.hunger ?? 0)}/10</div></div>
           <div><span className="character-stat-label">💧 Жажда</span><div className="character-stat-value">{loading ? '—' : (character?.thirst ?? 0)}/10</div></div>
         </div>
+        {character?.can_regen && (
+          <button type="button" className="character-regen-btn" onClick={handleRegen} disabled={regenLoading}>
+            {regenLoading ? '…' : 'Восстановить 1 HP (раз в сутки)'}
+          </button>
+        )}
       </div>
 
       <div

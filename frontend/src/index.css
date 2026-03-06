@@ -486,6 +486,29 @@ input, select {
   line-height: 1;
 }
 .task-detail-deadline { font-size: 12px; color: var(--text-muted); margin: 0 0 10px; }
+.task-detail-remind-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.task-detail-remind-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.task-detail-remind-checkbox { accent-color: var(--progress-fill); }
+.task-detail-remind-time {
+  padding: 4px 8px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--island);
+  color: var(--text);
+}
 .task-detail-loading { margin: 0 0 8px; font-size: 13px; }
 .subtask-list-mini { margin: 0 0 10px !important; }
 .subtask-item-mini {
@@ -1086,6 +1109,16 @@ input, select {
   font-weight: 600;
   color: var(--text);
 }
+.character-regen-btn {
+  margin-top: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  background: var(--border);
+  color: var(--text);
+  border: 1px solid var(--progress-fill);
+}
+.character-regen-btn:hover:not(:disabled) { background: var(--progress-fill); color: var(--bg); }
 .character-inventory-island {
   padding: 12px 16px;
   cursor: pointer;

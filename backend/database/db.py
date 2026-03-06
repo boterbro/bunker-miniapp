@@ -316,6 +316,30 @@ class Database:
             })
         return result
 
+    def get_tasks_with_reminders(self) -> List[Dict[str, Any]]:
+        """Все активные задачи с напоминанием и timezone пользователя (для крона)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            """SELECT t.id, t.user_id, t.title, t.deadline, t.remind_at, COALESCE(p.timezone, 'Europe/Moscow')
+               FROM tasks t
+               JOIN players p ON t.user_id = p.user_id
+               WHERE t.remind_at IS NOT NULL AND t.remind_at != '' AND t.status = 'active'"""
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [
+            {
+                "task_id": row[0],
+                "user_id": row[1],
+                "title": row[2],
+                "deadline": row[3],
+                "remind_at": row[4],
+                "timezone": row[5] or "Europe/Moscow",
+            }
+            for row in rows
+        ]
+
     def add_task(
         self,
         user_id: int,
@@ -555,6 +579,20 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('UPDATE players SET last_event_id = ? WHERE user_id = ?', (event_id, user_id))
+        conn.commit()
+        conn.close()
+
+    def set_last_hp_regen_date(self, user_id: int, date_str: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET last_hp_regen_date = ? WHERE user_id = ?', (date_str, user_id))
+        conn.commit()
+        conn.close()
+
+    def set_last_auto_event_date(self, user_id: int, date_str: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute('UPDATE players SET last_auto_event_date = ? WHERE user_id = ?', (date_str, user_id))
         conn.commit()
         conn.close()
 

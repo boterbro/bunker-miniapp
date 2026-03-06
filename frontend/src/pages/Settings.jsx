@@ -2,15 +2,27 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getProfile, updateProfile, getOverdueTasks } from '../lib/api'
 
+const TIMEZONE_OPTIONS = [
+  { value: 'Europe/Kaliningrad', label: 'Калининград (МСК−1)' },
+  { value: 'Europe/Moscow', label: 'Москва (МСК 0)' },
+  { value: 'Europe/Samara', label: 'Самара (МСК+1)' },
+  { value: 'Asia/Yekaterinburg', label: 'Екатеринбург (МСК+2)' },
+  { value: 'Asia/Omsk', label: 'Омск (МСК+3)' },
+  { value: 'Asia/Krasnoyarsk', label: 'Красноярск (МСК+4)' },
+  { value: 'Asia/Irkutsk', label: 'Иркутск (МСК+5)' },
+  { value: 'Asia/Yakutsk', label: 'Якутск (МСК+6)' },
+  { value: 'Asia/Vladivostok', label: 'Владивосток (МСК+7)' },
+  { value: 'Asia/Magadan', label: 'Магадан (МСК+8)' },
+  { value: 'Asia/Kamchatka', label: 'Камчатка (МСК+9)' },
+]
+
 export default function Settings() {
   const navigate = useNavigate()
   const [profile, setProfile] = useState(null)
   const [overdue, setOverdue] = useState([])
   const [loading, setLoading] = useState(true)
   const [editing, setEditing] = useState(null)
-  const [editName, setEditName] = useState('')
-  const [editTimezone, setEditTimezone] = useState('')
-  const [editEmail, setEditEmail] = useState('')
+  const [editTimezone, setEditTimezone] = useState('Europe/Moscow')
 
   useEffect(() => {
     load()
@@ -22,9 +34,7 @@ export default function Settings() {
       const [p, o] = await Promise.all([getProfile(), getOverdueTasks()])
       setProfile(p || {})
       setOverdue(o.tasks || [])
-      setEditName(p?.profile_name ?? p?.username ?? '')
       setEditTimezone(p?.timezone ?? 'Europe/Moscow')
-      setEditEmail(p?.email ?? '')
     } catch {
       setProfile({})
       setOverdue([])
@@ -33,10 +43,10 @@ export default function Settings() {
     }
   }
 
-  async function saveProfile() {
+  async function saveTimezone() {
     try {
-      await updateProfile({ profile_name: editName, timezone: editTimezone, email: editEmail })
-      setProfile((prev) => ({ ...prev, profile_name: editName, timezone: editTimezone, email: editEmail }))
+      await updateProfile({ timezone: editTimezone })
+      setProfile((prev) => ({ ...prev, timezone: editTimezone }))
       setEditing(null)
     } catch (e) {
       alert(e.message)
@@ -77,54 +87,30 @@ export default function Settings() {
       </header>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Профиль</h3>
-        {editing === 'profile' ? (
+        <h3 style={{ marginTop: 0 }}>Настройки</h3>
+        {editing === 'timezone' ? (
           <div>
             <label style={{ display: 'block', marginBottom: 8 }}>
-              Имя:{' '}
-              <input
-                type="text"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                style={{ width: '100%', marginTop: 4, boxSizing: 'border-box' }}
-              />
-            </label>
-            <label style={{ display: 'block', marginBottom: 8 }}>
-              Часовой пояс:{' '}
-              <input
-                type="text"
+              Часовой пояс (смещение от Москвы):
+              <select
                 value={editTimezone}
                 onChange={(e) => setEditTimezone(e.target.value)}
-                placeholder="Europe/Moscow"
-                style={{ width: '100%', marginTop: 4, boxSizing: 'border-box' }}
-              />
+                style={{ width: '100%', marginTop: 8, padding: 10, boxSizing: 'border-box', borderRadius: 8, border: '1px solid rgba(255,255,255,0.2)', background: 'var(--bg-elevated)', color: 'inherit' }}
+              >
+                {TIMEZONE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
             </label>
-            <label style={{ display: 'block', marginBottom: 8 }}>
-              Email:{' '}
-              <input
-                type="email"
-                value={editEmail}
-                onChange={(e) => setEditEmail(e.target.value)}
-                style={{ width: '100%', marginTop: 4, boxSizing: 'border-box' }}
-              />
-            </label>
-            <button type="button" onClick={saveProfile} style={{ marginRight: 8 }}>Сохранить</button>
+            <button type="button" onClick={saveTimezone} style={{ marginRight: 8 }}>Сохранить</button>
             <button type="button" onClick={() => setEditing(null)}>Отмена</button>
           </div>
         ) : (
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-            <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <span>Имя</span>
-              <span>{profile?.profile_name || profile?.username || 'Не указано'}</span>
-              <button type="button" onClick={() => setEditing('profile')} aria-label="Изменить">✎</button>
-            </li>
-            <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+            <li style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
               <span>Часовой пояс</span>
-              <span>{profile?.timezone || 'Europe/Moscow'}</span>
-            </li>
-            <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <span>Email</span>
-              <span>{profile?.email || 'Не указан'}</span>
+              <span>{(TIMEZONE_OPTIONS.find((o) => o.value === (profile?.timezone || 'Europe/Moscow'))?.label) || profile?.timezone || 'Москва (МСК 0)'}</span>
+              <button type="button" onClick={() => setEditing('timezone')} aria-label="Изменить">✎</button>
             </li>
             <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
               <span>Дата регистрации</span>

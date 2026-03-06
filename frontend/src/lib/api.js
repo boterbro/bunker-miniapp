@@ -147,3 +147,7 @@ export function triggerEvent() {
 export function getCharacterHistory() {
   return api('/api/character/history')
 }
+
+export function regenHp() {
+  return api('/api/character/regen', { method: 'POST' })
+}

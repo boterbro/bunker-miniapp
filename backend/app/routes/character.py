@@ -4,6 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from config import get_user_date_after_0300
 from database.db import db
 from mechanics.economy import calculate_food_price
 from mechanics.events import (
@@ -77,6 +78,35 @@ ITEM_ID_TO_DB_NAME = {
 }
 
 
+def _try_apply_night_phase(user_id: int) -> None:
+    """Раз в сутки после 3:00 по времени пользователя: −2 голод, −2 жажда, затем одно автособытие."""
+    player = db.get_player(user_id)
+    if not player:
+        return
+    tz_str = player.get("timezone") or "Europe/Moscow"
+    today = get_user_date_after_0300(tz_str)
+    last_auto = player.get("last_auto_event_date") or ""
+    if last_auto == today:
+        return
+    db.change_hunger(user_id, -2)
+    db.change_thirst(user_id, -2)
+    db.add_character_history(user_id, "event", f"Ночной сброс (-2 голод, -2 жажда)")
+    event = select_event(user_id)
+    result = apply_event_to_player(user_id, event)
+    player = db.get_player(user_id)
+    if player.get("health", 10) <= 0:
+        db.resurrect_player(user_id)
+    else:
+        cons = event.get("consequences", {})
+        suffix = _format_consequences(cons)
+        if result == "prevented":
+            msg = f"{event.get('name', 'Событие')}: (избежано)"
+        else:
+            msg = f"{event.get('name', 'Событие')}: {event.get('description', '')} {suffix}".strip()
+        db.add_character_history(user_id, "event", msg)
+    db.set_last_auto_event_date(user_id, today)
+
+
 @router.get("")
 def get_character(user_id: int = Depends(get_user_id)):
     """Статы персонажа и инвентарь. Создаёт игрока при первом заходе."""
@@ -84,13 +114,54 @@ def get_character(user_id: int = Depends(get_user_id)):
     if not player:
         db.create_player(user_id, "")
         player = db.get_player(user_id)
+    _try_apply_night_phase(user_id)
+    player = db.get_player(user_id)
     inventory = db.get_inventory(user_id)
+    tz_str = player.get("timezone") or "Europe/Moscow"
+    today = get_user_date_after_0300(tz_str)
+    last_regen = player.get("last_hp_regen_date") or ""
+    can_regen = (
+        player.get("hunger", 0) >= 10
+        and player.get("thirst", 0) >= 10
+        and last_regen != today
+    )
     return {
         "coins": player.get("coins", 0),
         "health": player.get("health", 10),
         "hunger": player.get("hunger", 10),
         "thirst": player.get("thirst", 10),
         "inventory": inventory,
+        "can_regen": can_regen,
+    }
+
+
+@router.post("/regen")
+def regen_hp(user_id: int = Depends(get_user_id)):
+    """Раз в сутки при полных голоде и жажде: +1 HP. Записывается в историю."""
+    player = db.get_player(user_id)
+    if not player:
+        raise HTTPException(status_code=400, detail="Игрок не создан")
+    tz_str = player.get("timezone") or "Europe/Moscow"
+    today = get_user_date_after_0300(tz_str)
+    last_regen = player.get("last_hp_regen_date") or ""
+    if last_regen == today:
+        raise HTTPException(status_code=400, detail="Уже использовано сегодня")
+    if player.get("hunger", 0) < 10 or player.get("thirst", 0) < 10:
+        raise HTTPException(status_code=400, detail="Нужны полные голод и жажда (10/10)")
+    db.change_health(user_id, 1)
+    db.set_last_hp_regen_date(user_id, today)
+    db.add_character_history(user_id, "event", "Восстановление: полное питание (+1 HP)")
+    player = db.get_player(user_id)
+    return {
+        "ok": True,
+        "character": {
+            "coins": player.get("coins", 0),
+            "health": player.get("health", 10),
+            "hunger": player.get("hunger", 10),
+            "thirst": player.get("thirst", 10),
+            "inventory": db.get_inventory(user_id),
+            "can_regen": False,
+        },
     }
 
 

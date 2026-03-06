@@ -30,3 +30,20 @@ def get_moscow_regen_date() -> str:
     if now.hour < 3:
         d = d - timedelta(days=1)
     return d.isoformat()
+
+
+def get_user_date_after_0300(timezone_str: str | None) -> str:
+    """Текущий «бункер-день» в часовом поясе пользователя (после 3:00 — новый день)."""
+    tz_str = (timezone_str or "Europe/Moscow").strip() or "Europe/Moscow"
+    try:
+        if pytz:
+            tz = pytz.timezone(tz_str)
+            now = datetime.now(tz)
+        else:
+            now = datetime.utcnow()
+    except Exception:
+        now = datetime.utcnow()
+    d = now.date()
+    if now.hour < 3:
+        d = d - timedelta(days=1)
+    return d.isoformat()
