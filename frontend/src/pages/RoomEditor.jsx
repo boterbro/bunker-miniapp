@@ -8,12 +8,12 @@ const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
 const SIMPLE_KEYS = ['bed', 'panel', 'gasmask', 'table', 'flashlight', 'toolkit', 'mousetrap', 'cabinet', 'firstaid']
 const CAN_BOTTLE_KEYS = ['can', 'bottle']
 
-function NumInput({ value, onChange, min = 0, max = 360, step = 1, title }) {
+function NumInput({ value, onChange, min, max = 360, step = 1, title }) {
   return (
     <input
       type="number"
-      min={min}
-      max={max}
+      {...(min != null && { min })}
+      {...(max != null && { max })}
       step={step}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
@@ -97,10 +97,10 @@ export default ${JSON.stringify(layout, null, 2)}
         {SIMPLE_KEYS.map((key) => (
           <div key={key} className="room-editor-row">
             <span className="room-editor-label">{key}</span>
-            <NumInput value={layout[key].x} onChange={(v) => update(key, 'x', v)} max={360} title="x" />
-            <NumInput value={layout[key].y} onChange={(v) => update(key, 'y', v)} max={200} title="y" />
-            <NumInput value={layout[key].width} onChange={(v) => update(key, 'width', v)} max={360} title="width" />
-            <NumInput value={layout[key].height} onChange={(v) => update(key, 'height', v)} max={200} title="height" />
+            <NumInput value={layout[key].x} onChange={(v) => update(key, 'x', v)} min={-400} max={360} title="x" />
+            <NumInput value={layout[key].y} onChange={(v) => update(key, 'y', v)} min={-400} max={200} title="y" />
+            <NumInput value={layout[key].width} onChange={(v) => update(key, 'width', v)} min={1} max={360} title="width" />
+            <NumInput value={layout[key].height} onChange={(v) => update(key, 'height', v)} min={1} max={200} title="height" />
           </div>
         ))}
 
@@ -110,22 +110,22 @@ export default ${JSON.stringify(layout, null, 2)}
           return (
             <div key={key} className="room-editor-row room-editor-row-wide">
               <span className="room-editor-label">{key}</span>
-              {hasStart ? (
+              {              hasStart ? (
                 <>
-                  <NumInput value={item.xStart} onChange={(v) => update(key, 'xStart', v)} max={360} title="xStart" />
-                  <NumInput value={item.yStart} onChange={(v) => update(key, 'yStart', v)} max={200} title="yStart" />
-                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} max={100} title="width" />
-                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} max={100} title="height" />
-                  <NumInput value={item.cols} onChange={(v) => update(key, 'cols', v)} max={10} min={1} title="cols" />
-                  <NumInput value={item.stepX} onChange={(v) => update(key, 'stepX', v)} max={50} title="stepX" />
-                  <NumInput value={item.stepY} onChange={(v) => update(key, 'stepY', v)} max={50} title="stepY" />
+                  <NumInput value={item.xStart} onChange={(v) => update(key, 'xStart', v)} min={-400} max={360} title="xStart" />
+                  <NumInput value={item.yStart} onChange={(v) => update(key, 'yStart', v)} min={-400} max={200} title="yStart" />
+                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} min={1} max={100} title="width" />
+                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} min={1} max={100} title="height" />
+                  <NumInput value={item.cols} onChange={(v) => update(key, 'cols', v)} min={1} max={10} title="cols" />
+                  <NumInput value={item.stepX} onChange={(v) => update(key, 'stepX', v)} min={0} max={50} title="stepX" />
+                  <NumInput value={item.stepY} onChange={(v) => update(key, 'stepY', v)} min={0} max={50} title="stepY" />
                 </>
               ) : (
                 <>
-                  <NumInput value={item.x} onChange={(v) => update(key, 'x', v)} max={360} title="x" />
-                  <NumInput value={item.y} onChange={(v) => update(key, 'y', v)} max={200} title="y" />
-                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} max={360} title="width" />
-                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} max={200} title="height" />
+                  <NumInput value={item.x} onChange={(v) => update(key, 'x', v)} min={-400} max={360} title="x" />
+                  <NumInput value={item.y} onChange={(v) => update(key, 'y', v)} min={-400} max={200} title="y" />
+                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} min={1} max={360} title="width" />
+                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} min={1} max={200} title="height" />
                 </>
               )}
             </div>
