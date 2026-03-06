@@ -13,19 +13,30 @@ function getInitData() {
 
 export async function api(path, options = {}) {
   const initData = getInitData()
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Telegram-Init-Data': initData,
-      ...options.headers,
-    },
-  })
+  let res
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': initData,
+        ...options.headers,
+      },
+    })
+  } catch (e) {
+    const netMsg = e.message || 'Сеть недоступна'
+    console.error('[API] fetch failed:', e)
+    throw new Error(netMsg)
+  }
   if (!res.ok) {
     const err = await res.json().catch(() => ({}))
     let msg = err.detail
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
-    if (typeof msg !== 'string') msg = res.status === 401 ? 'Не авторизован. Откройте приложение из Telegram.' : (msg || res.statusText)
+    if (typeof msg !== 'string' || !msg) {
+      if (res.status === 401) msg = 'Не авторизован. Откройте приложение из Telegram и проверьте BOT_TOKEN на сервере.'
+      else msg = msg || res.statusText || `Ошибка ${res.status}`
+    }
+    console.error('[API]', res.status, path, err)
     throw new Error(msg)
   }
   return res.json()

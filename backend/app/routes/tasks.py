@@ -73,18 +73,24 @@ def create_task(body: CreateTaskBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="title required")
     if not body.deadline:
         raise HTTPException(status_code=400, detail="deadline required")
-    task_id = db.add_task(
-        user_id,
-        body.title.strip(),
-        body.category.strip(),
-        body.deadline,
-        order_index=body.order_index,
-        remind_at=body.remind_at,
-        is_important=body.is_important,
-    )
-    for i, st in enumerate(body.subtasks):
-        if st and st.strip():
-            db.add_subtask(task_id, user_id, st.strip(), i)
+    try:
+        task_id = db.add_task(
+            user_id,
+            body.title.strip(),
+            body.category.strip(),
+            body.deadline,
+            order_index=body.order_index,
+            remind_at=body.remind_at,
+            is_important=body.is_important,
+        )
+        for i, st in enumerate(body.subtasks):
+            if st and st.strip():
+                db.add_subtask(task_id, user_id, st.strip(), i)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Ошибка записи в БД: {type(e).__name__}: {e!s}",
+        )
     return {
         "id": task_id,
         "title": body.title,

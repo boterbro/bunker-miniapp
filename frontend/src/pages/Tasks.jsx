@@ -326,12 +326,9 @@ export default function Tasks() {
       setNewSubtasks([''])
       refresh()
     } catch (e) {
-      const msg = e.message || ''
-      if (msg.includes('401') || msg.includes('Invalid') || msg.includes('init')) {
-        setAddError('Не удалось сохранить. Откройте приложение из Telegram (кнопка бота) и проверьте, что на Railway в переменных указан тот же BOT_TOKEN, что и у бота.')
-      } else {
-        setAddError(msg || 'Ошибка при сохранении')
-      }
+      const msg = (e && e.message) ? String(e.message) : ''
+      console.error('[Tasks] create task failed', e)
+      setAddError(msg || 'Ошибка при сохранении. Откройте консоль разработчика (F12) для деталей.')
     }
   }
 
