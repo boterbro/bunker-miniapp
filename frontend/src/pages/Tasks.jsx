@@ -686,7 +686,7 @@ export default function Tasks() {
                   onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
                   aria-label="Удалить"
                 >
-                  🗑
+                  <svg className="task-delete-icon" viewBox="0 0 14 14" aria-hidden><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
                 </button>
               </li>
             ))}

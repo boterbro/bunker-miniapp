@@ -422,13 +422,20 @@ input, select {
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 16px;
   line-height: 1;
   cursor: pointer;
   border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .task-delete-btn:hover { color: var(--overdue); background: transparent; }
 .task-delete-btn:focus { outline: none; }
+.task-delete-icon {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
 .task-btn {
   padding: 6px 8px;
   background: var(--border);
