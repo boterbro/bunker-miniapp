@@ -6,7 +6,8 @@ import roomLayout from '../config/roomLayout'
 const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
 
 const SIMPLE_KEYS = ['bed', 'panel', 'gasmask', 'table', 'flashlight', 'toolkit', 'mousetrap', 'cabinet', 'firstaid']
-const CAN_BOTTLE_KEYS = ['can', 'bottle']
+const SLOT_KEYS = ['can', 'bottle']
+const SLOT_COUNT = 4
 
 function NumInput({ value, onChange, min, max = 360, step = 1, title }) {
   return (
@@ -47,6 +48,13 @@ export default function RoomEditor() {
     }))
   }, [])
 
+  const updateSlot = useCallback((key, index, field, value) => {
+    setLayout((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item, i) => (i === index ? { ...item, [field]: value } : item)),
+    }))
+  }, [])
+
   const exportToClipboard = useCallback(() => {
     const validJs = `/**
  * Расстановка объектов в комнате (viewBox 0 0 360 200).
@@ -76,8 +84,8 @@ export default ${JSON.stringify(layout, null, 2)}
       <div className="room-editor-preview">
         <CharacterRoom
           inventory={[
-            { item_name: 'суп', quantity: 2 },
-            { item_name: 'вода', quantity: 3 },
+            { item_name: 'суп', quantity: 4 },
+            { item_name: 'вода', quantity: 4 },
             { item_name: 'фонарик', quantity: 1 },
             { item_name: 'противогаз', quantity: 1 },
             { item_name: 'ловушка', quantity: 1 },
@@ -104,33 +112,19 @@ export default ${JSON.stringify(layout, null, 2)}
           </div>
         ))}
 
-        {CAN_BOTTLE_KEYS.map((key) => {
-          const item = layout[key]
-          const hasStart = 'xStart' in item
-          return (
-            <div key={key} className="room-editor-row room-editor-row-wide">
-              <span className="room-editor-label">{key}</span>
-              {              hasStart ? (
-                <>
-                  <NumInput value={item.xStart} onChange={(v) => update(key, 'xStart', v)} min={-400} max={360} title="xStart" />
-                  <NumInput value={item.yStart} onChange={(v) => update(key, 'yStart', v)} min={-400} max={200} title="yStart" />
-                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} min={1} max={100} title="width" />
-                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} min={1} max={100} title="height" />
-                  <NumInput value={item.cols} onChange={(v) => update(key, 'cols', v)} min={1} max={10} title="cols" />
-                  <NumInput value={item.stepX} onChange={(v) => update(key, 'stepX', v)} min={0} max={50} title="stepX" />
-                  <NumInput value={item.stepY} onChange={(v) => update(key, 'stepY', v)} min={0} max={50} title="stepY" />
-                </>
-              ) : (
-                <>
-                  <NumInput value={item.x} onChange={(v) => update(key, 'x', v)} min={-400} max={360} title="x" />
-                  <NumInput value={item.y} onChange={(v) => update(key, 'y', v)} min={-400} max={200} title="y" />
-                  <NumInput value={item.width} onChange={(v) => update(key, 'width', v)} min={1} max={360} title="width" />
-                  <NumInput value={item.height} onChange={(v) => update(key, 'height', v)} min={1} max={200} title="height" />
-                </>
-              )}
-            </div>
-          )
-        })}
+        {SLOT_KEYS.map((key) =>
+          Array.isArray(layout[key])
+            ? layout[key].slice(0, SLOT_COUNT).map((item, index) => (
+                <div key={`${key}-${index}`} className="room-editor-row">
+                  <span className="room-editor-label">{key} {index + 1}</span>
+                  <NumInput value={item.x} onChange={(v) => updateSlot(key, index, 'x', v)} min={-400} max={360} title="x" />
+                  <NumInput value={item.y} onChange={(v) => updateSlot(key, index, 'y', v)} min={-400} max={200} title="y" />
+                  <NumInput value={item.width} onChange={(v) => updateSlot(key, index, 'width', v)} min={1} max={100} title="width" />
+                  <NumInput value={item.height} onChange={(v) => updateSlot(key, index, 'height', v)} min={1} max={100} title="height" />
+                </div>
+              ))
+            : null
+        )}
 
         <div className="room-editor-actions">
           <button type="button" className="room-editor-btn room-editor-btn-export" onClick={exportToClipboard}>

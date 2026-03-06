@@ -113,11 +113,21 @@ export default function CharacterRoom({
   const mt = layout.mousetrap
   const c = layout.cabinet
   const fa = layout.firstaid
-  const can = layout.can
-  const bottle = layout.bottle
+  const canSlots = Array.isArray(layout.can) ? layout.can : [1, 2, 3, 4].map((i) => ({
+    x: layout.can.xStart + ((i - 1) % (layout.can.cols || 3)) * (layout.can.stepX || 12),
+    y: layout.can.yStart + Math.floor((i - 1) / (layout.can.cols || 3)) * (layout.can.stepY || 16),
+    width: layout.can.width || 10,
+    height: layout.can.height || 12,
+  }))
+  const bottleSlots = Array.isArray(layout.bottle) ? layout.bottle : [1, 2, 3, 4].map((i) => ({
+    x: layout.bottle.xStart + ((i - 1) % (layout.bottle.cols || 4)) * (layout.bottle.stepX || 10),
+    y: layout.bottle.yStart + Math.floor((i - 1) / (layout.bottle.cols || 4)) * (layout.bottle.stepY || 18),
+    width: layout.bottle.width || 6,
+    height: layout.bottle.height || 16,
+  }))
 
-  const soup = Math.min(inv['суп'] || 0, 6)
-  const water = Math.min(inv['вода'] || 0, 8)
+  const soup = Math.min(inv['суп'] || 0, 4)
+  const water = Math.min(inv['вода'] || 0, 4)
   const hasFlashlight = (inv['фонарик'] || 0) > 0
   const hasGasmask = (inv['противогаз'] || 0) > 0
   const hasTrap = (inv['ловушка'] || 0) > 0
@@ -308,43 +318,41 @@ export default function CharacterRoom({
           }
         />
 
-        {/* Банки на полке */}
+        {/* Банки супа (макс. 4) */}
         {soup > 0 &&
           [...Array(soup)].map((_, i) => {
-            const cx = can.xStart + (i % can.cols) * can.stepX
-            const cy = can.yStart + Math.floor(i / can.cols) * can.stepY
+            const slot = canSlots[i] || canSlots[0]
             return (
               <RoomImage
                 key={`can-${i}`}
                 href={url('can.png')}
-                x={cx}
-                y={cy}
-                width={can.width}
-                height={can.height}
+                x={slot.x}
+                y={slot.y}
+                width={slot.width}
+                height={slot.height}
                 fallback={
-                  <rect x={cx} y={cy} width={can.width} height={can.height} rx="0.5" fill="#a52a2a" stroke="#5a3010" strokeWidth="0.4" />
+                  <rect x={slot.x} y={slot.y} width={slot.width} height={slot.height} rx="0.5" fill="#a52a2a" stroke="#5a3010" strokeWidth="0.4" />
                 }
               />
             )
           })}
 
-        {/* Бутылки на полке */}
+        {/* Бутылки воды (макс. 4) */}
         {water > 0 &&
           [...Array(water)].map((_, i) => {
-            const bx = bottle.xStart + (i % bottle.cols) * bottle.stepX
-            const by = bottle.yStart + Math.floor(i / bottle.cols) * bottle.stepY
+            const slot = bottleSlots[i] || bottleSlots[0]
             return (
               <RoomImage
                 key={`bottle-${i}`}
                 href={url('bottle.png')}
-                x={bx}
-                y={by}
-                width={bottle.width}
-                height={bottle.height}
+                x={slot.x}
+                y={slot.y}
+                width={slot.width}
+                height={slot.height}
                 fallback={
-                  <g transform={`translate(${bx}, ${by})`}>
-                    <rect x="0" y="4" width={bottle.width} height={bottle.height - 4} fill="#3a5268" />
-                    <rect x="0" y="0" width={bottle.width} height="4" fill="#5a7a94" />
+                  <g transform={`translate(${slot.x}, ${slot.y})`}>
+                    <rect x="0" y="4" width={slot.width} height={slot.height - 4} fill="#3a5268" />
+                    <rect x="0" y="0" width={slot.width} height="4" fill="#5a7a94" />
                   </g>
                 }
               />
