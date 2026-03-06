@@ -316,9 +316,14 @@ export default function Character() {
         </button>
       </header>
 
-      <CharacterRoom inventory={character?.inventory ?? []} />
+      <div className="character-content">
+        <CharacterRoom
+          inventory={character?.inventory ?? []}
+          backgroundTexture={character?.background_skin_url ?? ''}
+          characterSkin={character?.character_skin_url ?? ''}
+        />
 
-      <div className="card island character-stats-island">
+        <div className="card island character-stats-island">
         <div className="character-stats-grid">
           <div><span className="character-stat-label">❤ Здоровье</span><div className="character-stat-value">{loading ? '—' : (character?.health ?? 0)}/10</div></div>
           <div><span className="character-stat-label">💰 Монеты</span><div className="character-stat-value">{loading ? '—' : (character?.coins ?? 0)}</div></div>
@@ -395,6 +400,7 @@ export default function Character() {
             Админ панель
           </button>
         )}
+      </div>
       </div>
 
       {eventResult && (

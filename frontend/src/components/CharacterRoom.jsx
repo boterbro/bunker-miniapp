@@ -1,7 +1,7 @@
 /**
  * Комната-бункер: объекты рисуются готовыми текстурами из public/room/.
- * Положите туда PNG (bed.png, panel.png, table.png, flashlight.png, cabinet.png, firstaid.png, gasmask.png, mousetrap.png, toolkit.png, can.png, bottle.png) — они подставятся в сцену.
- * Если файла нет — используется простой SVG-fallback.
+ * backgroundTexture — URL текстуры фона (стены + пол); для будущих скинов бункера (продажа за звёзды).
+ * characterSkin — URL спрайта персонажа; для будущих скинов персонажа (продажа за звёзды).
  */
 import { useMemo, useState, useEffect } from 'react'
 
@@ -61,15 +61,29 @@ function RoomImage({ href, x, y, width, height, fallback }) {
   )
 }
 
-export default function CharacterRoom({ inventory = [], textureBase = '', className = '' }) {
+const CHARACTER_SIZE = { w: 24, h: 32 }
+
+export default function CharacterRoom({
+  inventory = [],
+  textureBase = '',
+  backgroundTexture = '',
+  characterSkin = '',
+  className = '',
+}) {
   const inv = useMemo(() => getInventoryMap(inventory), [inventory])
   const [slot, setSlot] = useState(() => getTimeOfDaySlot())
+  const [bgFailed, setBgFailed] = useState(false)
+  const [skinFailed, setSkinFailed] = useState(false)
   useEffect(() => {
     const t = setInterval(() => setSlot(getTimeOfDaySlot()), 60 * 1000)
     return () => clearInterval(t)
   }, [])
+  useEffect(() => setBgFailed(false), [backgroundTexture])
+  useEffect(() => setSkinFailed(false), [characterSkin])
   const pos = POSITIONS[slot]
   const base = textureBase || ''
+  const useBgTexture = backgroundTexture && !bgFailed
+  const useCharacterSkin = characterSkin && !skinFailed
 
   const soup = Math.min(inv['суп'] || 0, 6)
   const water = Math.min(inv['вода'] || 0, 8)
@@ -107,14 +121,28 @@ export default function CharacterRoom({ inventory = [], textureBase = '', classN
           </pattern>
         </defs>
 
-        {/* Фон: стена и пол (без текстур) */}
-        <rect x="0" y="0" width="360" height="16" fill="#1c1a18" />
-        <rect x="0" y="16" width="360" height="82" fill="url(#room-wall-top)" />
-        <rect x="0" y="16" width="360" height="82" fill="url(#wall-brick)" opacity="0.12" />
-        <rect x="0" y="98" width="360" height="54" fill="url(#room-wall-bottom)" />
-        <rect x="0" y="98" width="360" height="54" fill="url(#wall-brick)" opacity="0.18" />
-        <rect x="0" y="150" width="360" height="4" fill="#252218" />
-        <rect x="0" y="154" width="360" height="46" fill="url(#floor-concrete)" />
+        {/* Фон: текстура бункера (стены + пол) или SVG-fallback */}
+        {useBgTexture ? (
+          <image
+            href={backgroundTexture}
+            x={0}
+            y={0}
+            width={360}
+            height={200}
+            preserveAspectRatio="xMidYMid slice"
+            onError={() => setBgFailed(true)}
+          />
+        ) : (
+          <>
+            <rect x="0" y="0" width="360" height="16" fill="#1c1a18" />
+            <rect x="0" y="16" width="360" height="82" fill="url(#room-wall-top)" />
+            <rect x="0" y="16" width="360" height="82" fill="url(#wall-brick)" opacity="0.12" />
+            <rect x="0" y="98" width="360" height="54" fill="url(#room-wall-bottom)" />
+            <rect x="0" y="98" width="360" height="54" fill="url(#wall-brick)" opacity="0.18" />
+            <rect x="0" y="150" width="360" height="4" fill="#252218" />
+            <rect x="0" y="154" width="360" height="46" fill="url(#floor-concrete)" />
+          </>
+        )}
 
         {/* Кровать — текстура */}
         <RoomImage
@@ -308,15 +336,27 @@ export default function CharacterRoom({ inventory = [], textureBase = '', classN
           />
         )}
 
-        {/* Персонаж — оставляем SVG (4 позы по времени суток) */}
-        <g transform={`translate(${pos.x}, ${pos.y}) scale(${pos.scale})`}>
-          <circle cx="0" cy="-10" r="6" fill="#737373" stroke="#525252" strokeWidth="0.8" />
-          <rect x="-4" y="-1" width="8" height="14" rx="0.5" fill="#606060" stroke="#525252" strokeWidth="0.4" />
-          {slot === 0 && <rect x="-8" y="4" width="10" height="4" rx="0.5" fill="#404040" />}
-          {slot === 1 && <line x1="0" y1="6" x2="0" y2="16" stroke="#505050" strokeWidth="1.5" />}
-          {slot === 2 && null}
-          {slot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
-        </g>
+        {/* Персонаж: скин (текстура) или SVG по времени суток; для скинов за звёзды */}
+        {useCharacterSkin ? (
+          <image
+            href={characterSkin}
+            x={pos.x - (CHARACTER_SIZE.w * pos.scale) / 2}
+            y={pos.y - CHARACTER_SIZE.h * pos.scale}
+            width={CHARACTER_SIZE.w * pos.scale}
+            height={CHARACTER_SIZE.h * pos.scale}
+            preserveAspectRatio="xMidYMax meet"
+            onError={() => setSkinFailed(true)}
+          />
+        ) : (
+          <g transform={`translate(${pos.x}, ${pos.y}) scale(${pos.scale})`}>
+            <circle cx="0" cy="-10" r="6" fill="#737373" stroke="#525252" strokeWidth="0.8" />
+            <rect x="-4" y="-1" width="8" height="14" rx="0.5" fill="#606060" stroke="#525252" strokeWidth="0.4" />
+            {slot === 0 && <rect x="-8" y="4" width="10" height="4" rx="0.5" fill="#404040" />}
+            {slot === 1 && <line x1="0" y1="6" x2="0" y2="16" stroke="#505050" strokeWidth="1.5" />}
+            {slot === 2 && null}
+            {slot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
+          </g>
+        )}
       </svg>
     </div>
   )

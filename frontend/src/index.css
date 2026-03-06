@@ -1198,6 +1198,26 @@ input, select {
   margin-top: 6px;
 }
 
+/* Контент страницы персонажа: в ровень по ширине с островками на других страницах */
+.character-content {
+  padding: 0 14px 14px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.character-content .card,
+.character-content .island,
+.character-content .character-room {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.character-content .character-actions {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* Окно комнаты: чуть меньше по высоте, чем календарь на главной */
 .character-room {
   width: 100%;
