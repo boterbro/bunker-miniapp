@@ -104,6 +104,14 @@ class Database:
                 FOREIGN KEY (user_id) REFERENCES players(user_id)
             )
         ''')
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS daily_task_bonus_dates (
+                user_id INTEGER NOT NULL,
+                deadline_date TEXT NOT NULL,
+                PRIMARY KEY (user_id, deadline_date),
+                FOREIGN KEY (user_id) REFERENCES players(user_id)
+            )
+        ''')
         conn.commit()
         conn.close()
 
@@ -486,7 +494,7 @@ class Database:
         return { (r[0] or "")[:10]: r[1] for r in rows if r[0] }
 
     def complete_task(self, user_id: int, task_id: int) -> tuple[bool, bool]:
-        """Отметить задачу выполненной (+10 монет). Возвращает (day_completed, daily_bonus_awarded)."""
+        """Отметить задачу выполненной (+10 монет). При полном дне — +5 монет один раз за дату deadline; возвращает (day_completed, daily_bonus_awarded)."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
@@ -523,17 +531,17 @@ class Database:
             if r and r[0] and r[1] is not None and r[0] == r[1]:
                 day_completed = True
                 cursor.execute(
-                    'SELECT timezone, last_daily_tasks_bonus_date FROM players WHERE user_id = ?',
-                    (user_id,),
+                    'SELECT 1 FROM daily_task_bonus_dates WHERE user_id = ? AND deadline_date = ?',
+                    (user_id, deadline),
                 )
-                pr = cursor.fetchone()
-                tz_str = (pr[0] or 'Europe/Moscow').strip() if pr else 'Europe/Moscow'
-                today = get_user_today(tz_str or 'Europe/Moscow')
-                last_bonus = (pr[1] or '')[:10] if pr and pr[1] else None
-                if last_bonus != today:
+                if cursor.fetchone() is None:
                     cursor.execute(
-                        'UPDATE players SET coins = coins + 5, last_daily_tasks_bonus_date = ? WHERE user_id = ?',
-                        (today, user_id),
+                        'UPDATE players SET coins = coins + 5 WHERE user_id = ?',
+                        (user_id,),
+                    )
+                    cursor.execute(
+                        'INSERT INTO daily_task_bonus_dates (user_id, deadline_date) VALUES (?, ?)',
+                        (user_id, deadline),
                     )
                     daily_bonus_awarded = True
         conn.commit()

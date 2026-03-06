@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import CharacterRoom from '../components/CharacterRoom'
+import CharacterRoom, { CHARACTER_SIZE } from '../components/CharacterRoom'
 import roomLayout from '../config/roomLayout'
 
 const DEFAULT_LAYOUT = JSON.parse(JSON.stringify(roomLayout))
@@ -46,6 +46,7 @@ export default function RoomEditor() {
   const [layout, setLayout] = useState(DEFAULT_LAYOUT)
   const [copied, setCopied] = useState(false)
   const [dragging, setDragging] = useState(null)
+  const [characterSlotIndex, setCharacterSlotIndex] = useState(2)
 
   useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
@@ -140,6 +141,15 @@ export default function RoomEditor() {
     const dy = vb.y - dragging.startVb.y
     const newX = Math.round(dragging.startX + dx)
     const newY = Math.round(dragging.startY + dy)
+    if (dragging.key === 'character') {
+      setLayout((prev) => {
+        const char = Array.isArray(prev.character) ? [...prev.character] : [...(DEFAULT_LAYOUT.character || [])]
+        while (char.length <= dragging.index) char.push({ x: 100, y: 160, scale: 1 })
+        char[dragging.index] = { ...char[dragging.index], x: newX, y: newY }
+        return { ...prev, character: char }
+      })
+      return
+    }
     setLayout((prev) => {
       if (dragging.index != null) {
         return {
@@ -216,6 +226,8 @@ export default ${JSON.stringify(toExport, null, 2)}
             ]}
             layout={layout}
             showCoordGrid
+            editorMode
+            editorTimeSlot={characterSlotIndex}
           />
         </div>
         <svg
@@ -257,6 +269,23 @@ export default ${JSON.stringify(toExport, null, 2)}
                 ))
               : null
           )}
+          {(() => {
+            const ch = layout.character?.[characterSlotIndex] ?? DEFAULT_LAYOUT.character?.[characterSlotIndex] ?? { x: 100, y: 160, scale: 1 }
+            const w = CHARACTER_SIZE.w * ch.scale
+            const h = CHARACTER_SIZE.h * ch.scale
+            return (
+              <rect
+                key="character"
+                x={ch.x - w / 2}
+                y={ch.y - h}
+                width={w}
+                height={h}
+                fill="transparent"
+                onPointerDown={(e) => handlePointerDown('character', characterSlotIndex, e)}
+                style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+              />
+            )
+          })()}
         </svg>
       </div>
 
@@ -266,6 +295,21 @@ export default ${JSON.stringify(toExport, null, 2)}
         </p>
 
         <p className="room-editor-hint room-editor-section-label">Персонаж (позиции по времени суток)</p>
+        <p className="room-editor-hint room-editor-character-mode-hint">
+          В редакторе персонаж показывается всегда. Выбери слот и перетащи его на превью или подкорректируй цифрами ниже.
+        </p>
+        <div className="room-editor-character-slots">
+          {CHARACTER_SLOT_NAMES.map((name, index) => (
+            <button
+              key={`slot-${index}`}
+              type="button"
+              className={`room-editor-slot-btn ${characterSlotIndex === index ? 'active' : ''}`}
+              onClick={() => setCharacterSlotIndex(index)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
         {CHARACTER_SLOT_NAMES.map((name, index) => {
           const ch = layout.character?.[index] ?? DEFAULT_LAYOUT.character?.[index] ?? { x: 100, y: 160, scale: 1 }
           return (

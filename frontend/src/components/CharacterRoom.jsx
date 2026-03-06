@@ -82,7 +82,7 @@ function RoomImage({ href, x, y, width, height, fallback }) {
   )
 }
 
-const CHARACTER_SIZE = { w: 24, h: 32 }
+export const CHARACTER_SIZE = { w: 24, h: 32 }
 
 export default function CharacterRoom({
   inventory = [],
@@ -92,6 +92,8 @@ export default function CharacterRoom({
   layout: layoutProp,
   showCoordGrid = false,
   className = '',
+  editorMode = false,
+  editorTimeSlot = 0,
 }) {
   const layout = layoutProp || roomLayout
   const inv = useMemo(() => getInventoryMap(inventory), [inventory])
@@ -99,13 +101,15 @@ export default function CharacterRoom({
   const [bgFailed, setBgFailed] = useState(false)
   const [skinFailed, setSkinFailed] = useState(false)
   useEffect(() => {
+    if (editorMode) return
     const t = setInterval(() => setSlot(getTimeOfDaySlot()), 60 * 1000)
     return () => clearInterval(t)
-  }, [])
+  }, [editorMode])
   useEffect(() => setBgFailed(false), [backgroundTexture])
   useEffect(() => setSkinFailed(false), [characterSkin])
-  const isSleeping = getIsSleeping()
-  const pos = (layout.character && layout.character[slot]) ? layout.character[slot] : DEFAULT_POSITIONS[slot]
+  const isSleeping = editorMode ? false : getIsSleeping()
+  const effectiveSlot = editorMode ? editorTimeSlot : slot
+  const pos = (layout.character && layout.character[effectiveSlot]) ? layout.character[effectiveSlot] : DEFAULT_POSITIONS[effectiveSlot]
   const base = textureBase || ''
   const effectiveBg = backgroundTexture || DEFAULT_BACKGROUND_URL
   const effectiveSkin = characterSkin || DEFAULT_CHARACTER_URL
@@ -386,10 +390,10 @@ export default function CharacterRoom({
           <g transform={`translate(${pos.x}, ${pos.y}) scale(${pos.scale})`}>
             <circle cx="0" cy="-10" r="6" fill="#737373" stroke="#525252" strokeWidth="0.8" />
             <rect x="-4" y="-1" width="8" height="14" rx="0.5" fill="#606060" stroke="#525252" strokeWidth="0.4" />
-            {slot === 0 && <rect x="-8" y="4" width="10" height="4" rx="0.5" fill="#404040" />}
-            {slot === 1 && <line x1="0" y1="6" x2="0" y2="16" stroke="#505050" strokeWidth="1.5" />}
-            {slot === 2 && null}
-            {slot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
+            {effectiveSlot === 0 && <rect x="-8" y="4" width="10" height="4" rx="0.5" fill="#404040" />}
+            {effectiveSlot === 1 && <line x1="0" y1="6" x2="0" y2="16" stroke="#505050" strokeWidth="1.5" />}
+            {effectiveSlot === 2 && null}
+            {effectiveSlot === 3 && <circle cx="0" cy="-14" r="2" fill="#555" opacity="0.8" />}
           </g>
         ))}
 
