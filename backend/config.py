@@ -13,13 +13,16 @@ DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
 DB_PATH = os.path.join(DATA_DIR, "bunker.db")
 
 # Telegram user_id админов (через запятую). Только они видят админ-панель.
+# В .env: ADMIN_USER_IDS=123456789  или  ADMIN_USER_IDS=111,222,333  (без кавычек)
 ADMIN_USER_IDS: set[int] = set()
-_raw = os.getenv("ADMIN_USER_IDS", "").strip()
+_raw = os.getenv("ADMIN_USER_IDS", "").strip().strip('"').strip("'")
 if _raw:
     for s in _raw.split(","):
-        s = s.strip()
-        if s.isdigit():
+        s = s.strip().strip('"').strip("'")
+        try:
             ADMIN_USER_IDS.add(int(s))
+        except ValueError:
+            pass
 
 # Московское время для «бункер-дня» (реген HP после 3:00 МСК)
 try:

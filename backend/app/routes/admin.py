@@ -10,9 +10,15 @@ router = APIRouter()
 
 
 @router.get("/me")
-def admin_me(admin_id: int = Depends(require_admin)):
-    """Проверка доступа: 200 — админ, иначе 403. Фронт по этому показывает кнопку «Админ панель»."""
-    return {"is_admin": True, "user_id": admin_id}
+def admin_me(user_id: int = Depends(get_user_id)):
+    """Проверка доступа: 200 — админ, иначе 403. В 403 возвращается your_user_id для проверки в .env."""
+    from config import ADMIN_USER_IDS
+    if user_id not in ADMIN_USER_IDS:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": "not_admin", "your_user_id": user_id, "hint": "Add this number to ADMIN_USER_IDS in .env and restart backend"},
+        )
+    return {"is_admin": True, "user_id": user_id}
 
 
 @router.get("/event-chances")

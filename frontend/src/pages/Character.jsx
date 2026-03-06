@@ -80,8 +80,20 @@ export default function Character() {
     load()
   }, [])
   useEffect(() => {
-    getAdminStatus().then(() => setIsAdmin(true)).catch(() => setIsAdmin(false))
+    checkAdmin()
   }, [])
+
+  async function checkAdmin() {
+    try {
+      await getAdminStatus()
+      setIsAdmin(true)
+    } catch (e) {
+      setIsAdmin(false)
+      if (e?.yourUserId != null && typeof console !== 'undefined' && console.warn) {
+        console.warn('[Админ] Ваш Telegram user_id:', e.yourUserId, '— добавьте в .env: ADMIN_USER_IDS=' + e.yourUserId)
+      }
+    }
+  }
 
   useEffect(() => {
     if (eventCooldownSec <= 0) return
@@ -96,6 +108,7 @@ export default function Character() {
       setCharacter(char)
       setShop(shopRes.items || [])
       setEventCooldownSec(char?.event_cooldown_remaining_sec ?? 0)
+      checkAdmin()
     } catch {
       setCharacter(null)
       setShop([])

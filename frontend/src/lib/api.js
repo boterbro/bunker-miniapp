@@ -50,6 +50,12 @@ export async function api(path, options = {}) {
       e.cooldownRemainingSec = sec
       throw e
     }
+    if (res.status === 403 && typeof msg === 'object' && msg !== null && msg.code === 'not_admin') {
+      const uid = msg.your_user_id
+      const e = new Error(uid != null ? `Админ: добавьте в .env свой ID: ADMIN_USER_IDS=${uid}` : msg.hint || 'Нет доступа')
+      e.yourUserId = uid
+      throw e
+    }
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg || d.loc?.join('.') || JSON.stringify(d)).join('; ')
     if (typeof msg !== 'string' || !msg) {
       if (res.status === 401) msg = 'Не авторизован. Откройте приложение из Telegram и проверьте BOT_TOKEN на сервере.'
