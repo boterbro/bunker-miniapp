@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, List
 
-from config import DB_PATH, get_moscow_regen_date
+from config import DB_PATH, get_moscow_regen_date, get_user_today
 
 
 class Database:
@@ -61,6 +61,8 @@ class Database:
             cursor.execute('ALTER TABLE players ADD COLUMN email TEXT')
         if 'profile_name' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN profile_name TEXT')
+        if 'last_daily_tasks_bonus_date' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN last_daily_tasks_bonus_date TEXT')
         cursor.execute('PRAGMA table_info(tasks)')
         task_cols = [row[1] for row in cursor.fetchall()]
         if 'order_index' not in task_cols:
@@ -437,19 +439,21 @@ class Database:
         conn.close()
         return { (r[0] or "")[:10]: r[1] for r in rows if r[0] }
 
-    def complete_task(self, user_id: int, task_id: int) -> None:
+    def complete_task(self, user_id: int, task_id: int) -> tuple[bool, bool]:
+        """Отметить задачу выполненной (+10 монет). Возвращает (day_completed, daily_bonus_awarded)."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            'SELECT status, COALESCE(coins_awarded, 0), completed_at FROM tasks WHERE id = ? AND user_id = ?',
+            'SELECT status, COALESCE(coins_awarded, 0), completed_at, deadline FROM tasks WHERE id = ? AND user_id = ?',
             (task_id, user_id),
         )
         row = cursor.fetchone()
         if not row or row[0] != 'active':
             conn.close()
-            return
+            return (False, False)
         add_coins = row[1] == 0
         completed_at = row[2]
+        deadline = (row[3] or '')[:10] if row[3] else ''
         if not completed_at:
             cursor.execute(
                 "UPDATE tasks SET status = 'completed', coins_awarded = 1, completed_at = datetime('now') WHERE id = ? AND user_id = ?",
@@ -462,8 +466,33 @@ class Database:
             )
         if add_coins:
             cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
+        day_completed = False
+        daily_bonus_awarded = False
+        if deadline:
+            cursor.execute(
+                'SELECT COUNT(*), SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) FROM tasks WHERE user_id = ? AND deadline = ?',
+                ('completed', user_id, deadline),
+            )
+            r = cursor.fetchone()
+            if r and r[0] and r[1] is not None and r[0] == r[1]:
+                day_completed = True
+                cursor.execute(
+                    'SELECT timezone, last_daily_tasks_bonus_date FROM players WHERE user_id = ?',
+                    (user_id,),
+                )
+                pr = cursor.fetchone()
+                tz_str = (pr[0] or 'Europe/Moscow').strip() if pr else 'Europe/Moscow'
+                today = get_user_today(tz_str or 'Europe/Moscow')
+                last_bonus = (pr[1] or '')[:10] if pr and pr[1] else None
+                if last_bonus != today:
+                    cursor.execute(
+                        'UPDATE players SET coins = coins + 5, last_daily_tasks_bonus_date = ? WHERE user_id = ?',
+                        (today, user_id),
+                    )
+                    daily_bonus_awarded = True
         conn.commit()
         conn.close()
+        return (day_completed, daily_bonus_awarded)
 
     def count_tasks_by_date(self, user_id: int, date_str: str) -> int:
         """Количество активных задач на дату (для цен в магазине)."""

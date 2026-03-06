@@ -47,3 +47,17 @@ def get_user_date_after_0300(timezone_str: str | None) -> str:
     if now.hour < 3:
         d = d - timedelta(days=1)
     return d.isoformat()
+
+
+def get_user_today(timezone_str: str | None) -> str:
+    """Текущая календарная дата (YYYY-MM-DD) в часовом поясе пользователя."""
+    tz_str = (timezone_str or "Europe/Moscow").strip() or "Europe/Moscow"
+    try:
+        if pytz:
+            tz = pytz.timezone(tz_str)
+            now = datetime.now(tz)
+        else:
+            now = datetime.utcnow()
+    except Exception:
+        now = datetime.utcnow()
+    return now.date().isoformat()

@@ -144,6 +144,8 @@ export default function Tasks() {
   const [showMatrix, setShowMatrix] = useState(false)
   const [allTasks, setAllTasks] = useState([])
   const [swipeDir, setSwipeDir] = useState(null)
+  const [showCoinsCelebration, setShowCoinsCelebration] = useState(false)
+  const [dailyBonusAwarded, setDailyBonusAwarded] = useState(false)
   const [calendarDragX, setCalendarDragX] = useState(0)
   const calendarTouchStart = useRef({ x: 0, y: 0 })
   const calendarDragStarted = useRef(false)
@@ -265,18 +267,37 @@ export default function Tasks() {
     return { urgent, notUrgent, overdue, completed }
   })()
 
+  function triggerDayCelebration(res) {
+    if (res?.day_completed) {
+      setDailyBonusAwarded(!!res.daily_bonus_awarded)
+      setShowCoinsCelebration(true)
+      setTimeout(() => setShowCoinsCelebration(false), 2800)
+    }
+  }
+
   async function handleToggleComplete(t) {
     try {
-      if (t.status === 'completed') await updateTask(t.id, { status: 'active' })
-      else await completeTask(t.id)
-      refresh()
+      if (t.status === 'completed') {
+        await updateTask(t.id, { status: 'active' })
+        refresh()
+      } else {
+        const res = await completeTask(t.id)
+        refresh()
+        triggerDayCelebration(res)
+      }
     } catch (e) {
       alert(e.message)
     }
   }
 
   function handleMarkCompleteAndClose(id) {
-    completeTask(id).then(() => { setDetailTask(null); refresh() }).catch((e) => alert(e.message))
+    completeTask(id)
+      .then((res) => {
+        setDetailTask(null)
+        refresh()
+        triggerDayCelebration(res)
+      })
+      .catch((e) => alert(e.message))
   }
 
   async function handleDelete(taskId) {
@@ -639,17 +660,37 @@ export default function Tasks() {
         </div>
       </div>
 
-      <div
-        className="card island progress-island"
-        style={{ '--progress-pct': `${progressPct}%` }}
-      >
-        <div className="progress-island-fill" />
-        <div className="progress-island-content">
-          <div className="progress-row">
-            <span className="progress-label">Выполнено задач</span>
-            <strong className="progress-value">{dayStats.completed} из {dayStats.total}</strong>
+      <div className="progress-island-wrap">
+        <div
+          className="card island progress-island"
+          style={{ '--progress-pct': `${progressPct}%` }}
+        >
+          <div className="progress-island-fill" />
+          <div className="progress-island-content">
+            <div className="progress-row">
+              <span className="progress-label">Выполнено задач</span>
+              <strong className="progress-value">{dayStats.completed} из {dayStats.total}</strong>
+            </div>
           </div>
         </div>
+        {showCoinsCelebration && (
+          <div className="coins-celebration" aria-hidden>
+            {Array.from({ length: 24 }, (_, i) => (
+              <span
+                key={i}
+                className="coin-particle"
+                style={{
+                  left: `${5 + (i * 4) % 90}%`,
+                  animationDelay: `${(i * 0.06) + 0.1}s`,
+                  opacity: 0.9 - (i % 3) * 0.2,
+                }}
+              />
+            ))}
+            {dailyBonusAwarded && (
+              <span className="coins-celebration-bonus">+5</span>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="card island">
