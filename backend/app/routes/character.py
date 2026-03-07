@@ -1,8 +1,11 @@
 """API персонажа: статы, инвентарь, магазин, событие, слоты."""
+import logging
 from datetime import date, datetime, timedelta
 import random
 
 from fastapi import APIRouter, Depends, HTTPException
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 
 from config import get_user_date_after_0300
@@ -127,6 +130,8 @@ def _try_apply_night_phase(user_id: int) -> None:
     player = db.get_player(user_id)
     if player.get("health", 10) <= 0:
         db.record_death(user_id, event.get("id", 0), get_rarest_death_event_ids())
+        text = (event.get("death_flavor") or event.get("description") or event.get("name") or "Событие")
+        db.add_character_history(user_id, "night_event", f"{event.get('name', 'Событие')}: {text} (смерть)")
         db.resurrect_player(user_id)
     else:
         cons = event.get("consequences", {})
@@ -385,7 +390,11 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         cons = event.get("consequences", {})
         suffix = _format_consequences(cons)
         msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
-    db.add_character_history(user_id, "event", msg)
+    try:
+        db.add_character_history(user_id, "event", msg)
+    except Exception as e:
+        logger.exception("История: не удалось записать событие по кнопке: %s", e)
+        raise
     db.set_last_manual_event_ts(user_id)
     if result == "prevented":
         db.increment_events_avoided(user_id)
@@ -498,8 +507,9 @@ def spin_slots(user_id: int = Depends(get_user_id)):
 
 @router.get("/history")
 def get_history(user_id: int = Depends(get_user_id)):
-    """История событий и покупок (последние сверху)."""
+    """История: ночные автособытия и события по кнопке (как чат, новое снизу)."""
     items = db.get_character_history(user_id)
+    logger.debug("get_history user_id=%s items=%s", user_id, len(items))
     return {"items": items}
 
 

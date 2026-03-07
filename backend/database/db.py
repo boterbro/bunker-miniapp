@@ -1,8 +1,11 @@
 """
 SQLite БД: players, tasks, inventory. Схема совместима с ботом «Бункер».
 """
+import logging
 import sqlite3
 from collections import defaultdict
+
+logger = logging.getLogger(__name__)
 from datetime import date
 from typing import Any, Dict, List
 
@@ -341,12 +344,28 @@ class Database:
     def add_character_history(self, user_id: int, kind: str, message: str) -> None:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute(
-            'INSERT INTO character_history (user_id, kind, message) VALUES (?, ?, ?)',
-            (user_id, kind, message),
-        )
-        conn.commit()
-        conn.close()
+        try:
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS character_history (
+                    id INTEGER PRIMARY KEY,
+                    user_id INTEGER NOT NULL,
+                    kind TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            ''')
+            cursor.execute(
+                'INSERT INTO character_history (user_id, kind, message) VALUES (?, ?, ?)',
+                (user_id, kind, message),
+            )
+            conn.commit()
+            logger.debug("character_history: user_id=%s kind=%s", user_id, kind)
+        except Exception as e:
+            conn.rollback()
+            logger.exception("add_character_history failed: user_id=%s kind=%s: %s", user_id, kind, e)
+            raise
+        finally:
+            conn.close()
 
     def clear_all_character_history(self) -> None:
         """Очистить историю событий у всех пользователей."""
@@ -359,16 +378,23 @@ class Database:
     def get_character_history(self, user_id: int, limit: int = 200) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute(
-            'SELECT id, kind, message, created_at FROM character_history WHERE user_id = ? ORDER BY id ASC LIMIT ?',
-            (user_id, limit),
-        )
-        rows = cursor.fetchall()
-        conn.close()
-        return [
-            {"id": r[0], "kind": r[1], "message": r[2], "created_at": r[3]}
-            for r in rows
-        ]
+        try:
+            cursor.execute(
+                'SELECT id, kind, message, created_at FROM character_history WHERE user_id = ? ORDER BY id ASC LIMIT ?',
+                (user_id, limit),
+            )
+            rows = cursor.fetchall()
+            return [
+                {"id": r[0], "kind": r[1], "message": r[2], "created_at": r[3]}
+                for r in rows
+            ]
+        except sqlite3.OperationalError as e:
+            if "no such table" in str(e).lower():
+                logger.warning("character_history table missing, returning empty list")
+                return []
+            raise
+        finally:
+            conn.close()
 
     def get_tasks_completed_count(self, user_id: int) -> int:
         """Число задач, когда-либо отмеченных выполненными (completed_at IS NOT NULL)."""
