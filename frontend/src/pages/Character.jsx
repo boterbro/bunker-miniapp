@@ -9,6 +9,7 @@ import {
   regenHp,
   getAdminStatus,
   updateProfile,
+  spinSlots,
   getAdminEventChances,
   adminResetEventCooldown,
   getAdminPlayers,
@@ -28,6 +29,8 @@ const ITEM_EMOJI = {
   ловушка: '🐭',
   ремкомплект: '🛠',
 }
+
+const SLOTS_EMOJI = { soup: '🥫', water: '💧', medkit: '🩹', flashlight: '🔦' }
 
 const CONSEQUENCE_LABELS = {
   health: 'HP',
@@ -99,6 +102,11 @@ export default function Character() {
   const [adminLoading, setAdminLoading] = useState(false)
   const [adminResetLoading, setAdminResetLoading] = useState(false)
   const [dataFromCache, setDataFromCache] = useState(false)
+  const [showSlots, setShowSlots] = useState(false)
+  const [slotsSpinning, setSlotsSpinning] = useState(false)
+  const [slotsResult, setSlotsResult] = useState(null)
+  const [slotsDisplay, setSlotsDisplay] = useState(['?', '?', '?'])
+  const slotsIntervalRef = useRef(null)
   const historyScrollRef = useRef(null)
   const historyLoadingDelayRef = useRef(null)
   useEffect(() => {
@@ -192,6 +200,30 @@ export default function Character() {
       alert(e.message)
     } finally {
       setRegenLoading(false)
+    }
+  }
+
+  async function handleSlotsSpin() {
+    if (slotsSpinning || (character?.coins ?? 0) < 10) return
+    setSlotsSpinning(true)
+    setSlotsResult(null)
+    const syms = Object.keys(SLOTS_EMOJI)
+    const tick = () => setSlotsDisplay([syms[Math.floor(Math.random() * syms.length)], syms[Math.floor(Math.random() * syms.length)], syms[Math.floor(Math.random() * syms.length)]])
+    slotsIntervalRef.current = setInterval(tick, 120)
+    try {
+      const res = await spinSlots()
+      if (res.character) setCharacter(res.character)
+      setTimeout(() => {
+        if (slotsIntervalRef.current) clearInterval(slotsIntervalRef.current)
+        slotsIntervalRef.current = null
+        setSlotsDisplay(res.symbols)
+        setSlotsResult({ symbols: res.symbols, payout: res.payout })
+        setSlotsSpinning(false)
+      }, 1200)
+    } catch (e) {
+      if (slotsIntervalRef.current) clearInterval(slotsIntervalRef.current)
+      setSlotsSpinning(false)
+      alert(e.message)
     }
   }
 
@@ -443,6 +475,13 @@ export default function Character() {
         <button
           type="button"
           className="character-btn island"
+          onClick={() => { setShowSlots(true); setSlotsResult(null); setSlotsDisplay(['?', '?', '?']); }}
+        >
+          🎰 Рулетка
+        </button>
+        <button
+          type="button"
+          className="character-btn island"
           onClick={handleEvent}
           disabled={eventLoading || eventCooldownSec > 0}
         >
@@ -471,6 +510,38 @@ export default function Character() {
             </p>
           )}
           <button type="button" className="character-btn character-btn-secondary" onClick={() => setEventResult(null)}>Закрыть</button>
+        </div>
+      )}
+
+      {showSlots && (
+        <div className="slots-overlay" onClick={() => !slotsSpinning && setShowSlots(false)}>
+          <div className="slots-content card island" onClick={(e) => e.stopPropagation()}>
+            <header className="slots-header">
+              <span className="slots-title">🎰 Слоты</span>
+              <button type="button" className="slots-close" onClick={() => !slotsSpinning && setShowSlots(false)} aria-label="Закрыть">✕</button>
+            </header>
+            <p className="slots-cost">Один спин — 10 монет. Три супа = 30 монет, два супа = 3 монеты.</p>
+            <div className="slots-reels">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className={`slots-reel ${slotsSpinning ? 'slots-reel-spin' : ''}`}>
+                  <span className="slots-reel-emoji">{slotsDisplay[i] ? SLOTS_EMOJI[slotsDisplay[i]] || slotsDisplay[i] : '?'}</span>
+                </div>
+              ))}
+            </div>
+            {slotsResult && (
+              <p className={`slots-result ${slotsResult.payout > 0 ? 'slots-result-win' : ''}`}>
+                {slotsResult.payout > 0 ? `Выигрыш: +${slotsResult.payout} монет` : 'Ничего. Попробуй ещё!'}
+              </p>
+            )}
+            <button
+              type="button"
+              className="character-btn island slots-spin-btn"
+              onClick={handleSlotsSpin}
+              disabled={slotsSpinning || (character?.coins ?? 0) < 10}
+            >
+              {slotsSpinning ? '…' : (character?.coins ?? 0) < 10 ? 'Мало монет (10)' : 'Крутить — 10 монет'}
+            </button>
+          </div>
         </div>
       )}
 

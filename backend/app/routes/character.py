@@ -1,5 +1,6 @@
-"""API персонажа: статы, инвентарь, магазин, событие."""
+"""API персонажа: статы, инвентарь, магазин, событие, слоты."""
 from datetime import date, datetime, timedelta
+import random
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -366,6 +367,68 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         "text": text,
         "consequences": cons,
         "character": character,
+    }
+
+
+# Слоты: символы и веса (суп реже — джекпот; только 3× суп даёт 30 монет)
+SLOTS_SYMBOLS = ["soup", "water", "medkit", "flashlight"]
+SLOTS_WEIGHTS = [0.32, 0.26, 0.26, 0.16]  # soup 32% → P(3 soup) ≈ 3.3%, джекпот редкий
+SLOTS_COST = 10
+SLOTS_JACKPOT = 30
+SLOTS_TWO_SOUP = 3
+
+
+def _spin_slots() -> list:
+    """Три символа; тройка не-суп запрещена — заменяем третий."""
+    s1 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
+    s2 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
+    s3 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
+    if s1 == s2 == s3 and s1 != "soup":
+        others = [x for x in SLOTS_SYMBOLS if x != s1]
+        s3 = random.choice(others)
+    return [s1, s2, s3]
+
+
+def _slots_payout(symbols: list) -> int:
+    if symbols[0] == symbols[1] == symbols[2] == "soup":
+        return SLOTS_JACKPOT
+    soup_count = sum(1 for s in symbols if s == "soup")
+    if soup_count == 2:
+        return SLOTS_TWO_SOUP
+    return 0
+
+
+@router.post("/slots")
+def spin_slots(user_id: int = Depends(get_user_id)):
+    """Слоты: 10 монет за спин. 3× суп = 30 монет, 2× суп = 3 монеты. Тройка других символов не выпадает."""
+    player = db.get_player(user_id)
+    if not player:
+        raise HTTPException(status_code=400, detail="Игрок не создан")
+    coins = player.get("coins", 0)
+    if coins < SLOTS_COST:
+        raise HTTPException(status_code=400, detail="Недостаточно монет (нужно 10)")
+    db.change_coins(user_id, -SLOTS_COST)
+    symbols = _spin_slots()
+    payout = _slots_payout(symbols)
+    if payout > 0:
+        db.change_coins(user_id, payout)
+    if payout >= SLOTS_JACKPOT:
+        db.add_character_history(user_id, "event", f"Слоты: три супа! +{SLOTS_JACKPOT} монет")
+    elif payout > 0:
+        db.add_character_history(user_id, "event", f"Слоты: два супа, +{payout} монет")
+    else:
+        db.add_character_history(user_id, "event", "Слоты: −10 монет")
+    player = db.get_player(user_id)
+    return {
+        "symbols": symbols,
+        "payout": payout,
+        "character": {
+            "coins": player.get("coins", 0),
+            "health": player.get("health", 10),
+            "hunger": player.get("hunger", 10),
+            "thirst": player.get("thirst", 10),
+            "inventory": db.get_inventory(user_id),
+        },
     }
 
 

@@ -301,6 +301,15 @@ export function getCharacterHistory() {
   return api('/api/character/history')
 }
 
+export async function spinSlots() {
+  const data = await api('/api/character/slots', { method: 'POST' })
+  try {
+    const char = await api('/api/character')
+    await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
+  } catch (_) {}
+  return data
+}
+
 export async function regenHp() {
   const data = await api('/api/character/regen', { method: 'POST' })
   try {
