@@ -142,6 +142,18 @@ export default function Tasks() {
   const [reminderHour, setReminderHour] = useState(9)
   const [reminderMinute, setReminderMinute] = useState(0)
   const [showReminderTimePicker, setShowReminderTimePicker] = useState(false)
+  const [recurringEnabled, setRecurringEnabled] = useState(false)
+  const [showRecurringPicker, setShowRecurringPicker] = useState(false)
+  const [recurringMode, setRecurringMode] = useState('single')
+  const [recurringWeekday, setRecurringWeekday] = useState(null)
+  const [recurringWeekdays, setRecurringWeekdays] = useState([])
+  const [recurringMonthOffset, setRecurringMonthOffset] = useState(0)
+  const [recurringDates, setRecurringDates] = useState([])
+  const recurringCalendarViewRef = useRef(null)
+  const [recurringCalendarDragX, setRecurringCalendarDragX] = useState(0)
+  const recurringTouchStartRef = useRef(null)
+  const recurringDragStartedRef = useRef(false)
+  const [recurringPickerPageWidth, setRecurringPickerPageWidth] = useState(280)
   const categoryInputRef = useRef(null)
   const [detailTask, setDetailTask] = useState(null)
   const [taskToDeleteForConfirm, setTaskToDeleteForConfirm] = useState(null)
@@ -343,22 +355,24 @@ export default function Tasks() {
       setAddError('Введите название задачи')
       return
     }
-    const deadline = newTaskDate || selectedDate || todayKey()
     const subtasks = newSubtasks.map((s) => s.trim()).filter(Boolean)
-    let remind_at = null
-    if (reminderEnabled) {
-      const [y, m, d] = deadline.split('-').map(Number)
-      const dt = new Date(y, m - 1, d, reminderHour, reminderMinute, 0)
-      remind_at = dt.toISOString().slice(0, 19)
-    }
+    const deadlines = recurringDates.length > 0 ? recurringDates : [newTaskDate || selectedDate || todayKey()]
     try {
-      await createTask({
-        title: newTitle.trim(),
-        category: newCategory.trim(),
-        deadline,
-        subtasks,
-        remind_at,
-      })
+      for (const deadline of deadlines) {
+        let remind_at = null
+        if (reminderEnabled) {
+          const [y, m, d] = deadline.split('-').map(Number)
+          const dt = new Date(y, m - 1, d, reminderHour, reminderMinute, 0)
+          remind_at = dt.toISOString().slice(0, 19)
+        }
+        await createTask({
+          title: newTitle.trim(),
+          category: newCategory.trim(),
+          deadline,
+          subtasks,
+          remind_at,
+        })
+      }
       setShowAddModal(false)
       setNewTitle('')
       setNewCategory('')
@@ -366,6 +380,10 @@ export default function Tasks() {
       setReminderEnabled(false)
       setReminderHour(9)
       setReminderMinute(0)
+      setRecurringEnabled(false)
+      setRecurringDates([])
+      setRecurringWeekday(null)
+      setRecurringWeekdays([])
       refresh()
     } catch (e) {
       const msg = (e && e.message) ? String(e.message) : ''
@@ -411,6 +429,44 @@ export default function Tasks() {
     }
     return days
   }
+  const RU_WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+  function getRuWeekday(date) {
+    const jsDay = date.getDay()
+    return jsDay === 0 ? 6 : jsDay - 1
+  }
+  function getRecurringDatesInMonth(monthOffset) {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const y = today.getFullYear()
+    const m = today.getMonth() + monthOffset
+    const first = new Date(y, m, 1)
+    const last = new Date(y, m + 1, 0)
+    const dates = []
+    for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) {
+      const key = formatDateKey(d)
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      if (dayStart >= today) dates.push(key)
+    }
+    return dates
+  }
+  function getRecurringDatesFiltered() {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const monthDates = getRecurringDatesInMonth(recurringMonthOffset)
+    if (recurringMode === 'single') {
+      if (recurringWeekday === null) return []
+      return monthDates.filter((key) => {
+        const d = new Date(key + 'T12:00:00')
+        return getRuWeekday(d) === recurringWeekday
+      })
+    }
+    if (recurringWeekdays.length === 0) return []
+    return monthDates.filter((key) => {
+      const d = new Date(key + 'T12:00:00')
+      return recurringWeekdays.includes(getRuWeekday(d))
+    })
+  }
+  const recurringFilteredDates = getRecurringDatesFiltered()
   const calendarDaysPrev = buildCalendarDays(monthOffset - 1)
   const calendarDays = buildCalendarDays(monthOffset)
   const calendarDaysNext = buildCalendarDays(monthOffset + 1)
@@ -788,7 +844,7 @@ export default function Tasks() {
       {showAddModal && (
         <div className="add-task-fullscreen">
           <header className="add-task-fullscreen-header">
-            <button type="button" className="add-task-back" onClick={() => setShowAddModal(false)} aria-label="Назад">‹</button>
+            <button type="button" className="add-task-back" onClick={() => { setShowAddModal(false); setShowRecurringPicker(false); }} aria-label="Назад">‹</button>
             <h1 className="add-task-fullscreen-title">Добавить задачу</h1>
           </header>
           <form onSubmit={handleAddTask} className="add-task-fullscreen-form">
@@ -925,6 +981,117 @@ export default function Tasks() {
                 </button>
               )}
             </div>
+            <div className="add-task-row add-task-recurring-row">
+              <span className="add-task-row-label">Периодичность</span>
+              <label className="add-task-reminder-toggle">
+                <input
+                  type="checkbox"
+                  checked={recurringEnabled}
+                  onChange={(e) => { setRecurringEnabled(e.target.checked); if (!e.target.checked) setRecurringDates([]); }}
+                />
+                <span className="add-task-reminder-slider" />
+              </label>
+              {recurringEnabled && (
+                <div className="add-task-recurring-island card island">
+                  <button type="button" className="add-task-reminder-time-btn" onClick={() => { setShowRecurringPicker(true); setRecurringMonthOffset(0); setRecurringWeekday(null); setRecurringWeekdays([]); }}>
+                    {recurringDates.length > 0 ? `Добавить на ${recurringDates.length} дн.` : 'Выбрать период'}
+                  </button>
+                </div>
+              )}
+            </div>
+            {showRecurringPicker && (
+              <div className="add-task-reminder-picker-overlay add-task-recurring-overlay" onClick={() => setShowRecurringPicker(false)}>
+                <div className="add-task-recurring-picker card island" onClick={(e) => e.stopPropagation()}>
+                  <div className="add-task-recurring-mode-btns">
+                    <button type="button" className={recurringMode === 'single' ? 'active' : ''} onClick={() => { setRecurringMode('single'); setRecurringWeekdays([]); setRecurringWeekday(null); }}>Раз в неделю</button>
+                    <button type="button" className={recurringMode === 'multi' ? 'active' : ''} onClick={() => { setRecurringMode('multi'); setRecurringWeekday(null); setRecurringWeekdays([]); }}>Выбрать день</button>
+                  </div>
+                  {recurringMode === 'single' && (
+                    <div className="add-task-recurring-weekdays">
+                      {RU_WEEKDAYS.map((_, i) => (
+                        <button key={i} type="button" className={recurringWeekday === i ? 'selected' : ''} onClick={() => setRecurringWeekday(i)}>{RU_WEEKDAYS[i]}</button>
+                      ))}
+                    </div>
+                  )}
+                  {recurringMode === 'multi' && (
+                    <div className="add-task-recurring-weekdays">
+                      {RU_WEEKDAYS.map((_, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          className={recurringWeekdays.includes(i) ? 'selected' : ''}
+                          onClick={() => setRecurringWeekdays((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i])}
+                        >
+                          {RU_WEEKDAYS[i]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="add-task-recurring-calendar-header">
+                    <button type="button" className="add-task-date-picker-arrow" onClick={() => setRecurringMonthOffset((o) => o - 1)}>‹</button>
+                    <span className="add-task-date-picker-month">
+                      {(() => {
+                        const d = new Date()
+                        d.setMonth(d.getMonth() + recurringMonthOffset)
+                        return `${d.getFullYear()}г. ${MONTHS[d.getMonth()]}`
+                      })()}
+                    </span>
+                    <button type="button" className="add-task-date-picker-arrow" onClick={() => setRecurringMonthOffset((o) => o + 1)}>›</button>
+                  </div>
+                  <div
+                    className="add-task-recurring-calendar-viewport"
+                    ref={recurringCalendarViewRef}
+                    onTouchStart={(e) => { const t = e.changedTouches[0]; if (t) { recurringTouchStartRef.current = { x: t.clientX }; recurringDragStartedRef.current = false; setRecurringCalendarDragX(0); } }}
+                    onTouchMove={(e) => {
+                      const t = e.changedTouches[0]
+                      if (!t || !recurringTouchStartRef.current) return
+                      const dx = t.clientX - recurringTouchStartRef.current.x
+                      if (!recurringDragStartedRef.current && Math.abs(dx) > 10) recurringDragStartedRef.current = true
+                      if (recurringDragStartedRef.current) setRecurringCalendarDragX(dx)
+                    }}
+                    onTouchEnd={() => { recurringTouchStartRef.current = null; recurringDragStartedRef.current = false; setRecurringCalendarDragX(0); }}
+                  >
+                    <div className="add-task-recurring-calendar-grid">
+                      {WEEKDAYS.map((w) => (
+                        <div key={w} className="add-task-date-picker-weekday">{w}</div>
+                      ))}
+                      {(() => {
+                        const d = new Date()
+                        d.setMonth(d.getMonth() + recurringMonthOffset)
+                        const by = d.getFullYear()
+                        const bm = d.getMonth()
+                        const days = buildCalendarForYearMonth(by, bm)
+                        const todayKeyStr = todayKey()
+                        return days.map((x) => {
+                          const key = formatDateKey(x)
+                          const inMonth = x.getMonth() === bm
+                          const isPast = key < todayKeyStr
+                          const isSelected = recurringFilteredDates.includes(key)
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              className={`add-task-date-picker-day ${!inMonth ? 'other-month' : ''} ${isPast ? 'past' : ''} ${isSelected ? 'selected' : ''}`}
+                              disabled={isPast || !inMonth}
+                            >
+                              {x.getDate()}
+                            </button>
+                          )
+                        })
+                      })()}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="add-task-reminder-picker-ok"
+                    disabled={recurringFilteredDates.length === 0}
+                    onClick={() => { setRecurringDates(recurringFilteredDates); setShowRecurringPicker(false); }}
+                  >
+                    Добавить на {recurringFilteredDates.length} дн.
+                  </button>
+                </div>
+              </div>
+            )}
             {showReminderTimePicker && (
               <div className="add-task-reminder-picker-overlay" onClick={() => setShowReminderTimePicker(false)}>
                 <div className="add-task-reminder-picker card island" onClick={(e) => e.stopPropagation()}>
@@ -948,7 +1115,7 @@ export default function Tasks() {
                     <div className="add-task-reminder-column">
                       <span className="add-task-reminder-column-label">Мин</span>
                       <div className="add-task-reminder-column-scroll">
-                        {[0, 15, 30, 45].map((i) => (
+                        {Array.from({ length: 60 }, (_, i) => (
                           <button
                             key={i}
                             type="button"
@@ -999,7 +1166,7 @@ export default function Tasks() {
             ))}
             {addError && <p className="modal-error add-task-error">{addError}</p>}
             <div className="add-task-fullscreen-actions">
-              <button type="button" onClick={() => setShowAddModal(false)} className="add-task-btn-secondary">Отмена</button>
+              <button type="button" onClick={() => { setShowAddModal(false); setShowRecurringPicker(false); }} className="add-task-btn-secondary">Отмена</button>
               <button type="submit" className="add-task-btn-primary">Сохранить</button>
             </div>
           </form>

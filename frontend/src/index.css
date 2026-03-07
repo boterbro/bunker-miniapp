@@ -882,6 +882,80 @@ input, select {
   color: var(--bg);
   cursor: pointer;
 }
+.add-task-recurring-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.add-task-recurring-island {
+  padding: 10px 14px;
+  margin-top: 4px;
+}
+.add-task-recurring-mode-btns {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.add-task-recurring-mode-btns button {
+  flex: 1;
+  padding: 10px 12px;
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.add-task-recurring-mode-btns button.active {
+  background: var(--progress-fill);
+  color: var(--bg);
+  border-color: var(--progress-fill);
+}
+.add-task-recurring-weekdays {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.add-task-recurring-weekdays button {
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+}
+.add-task-recurring-weekdays button.selected {
+  background: var(--progress-fill);
+  color: var(--bg);
+  border-color: var(--progress-fill);
+}
+.add-task-recurring-calendar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.add-task-recurring-calendar-viewport {
+  overflow-x: hidden;
+  margin-bottom: 12px;
+}
+.add-task-recurring-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 13px;
+}
+.add-task-recurring-picker {
+  padding: 20px;
+  max-width: 320px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
 .add-task-date-picker-island {
   margin-bottom: 16px;
   padding: 12px;
@@ -924,6 +998,8 @@ input, select {
 }
 .add-task-date-picker-day:hover { background: var(--border); }
 .add-task-date-picker-day.selected { background: var(--progress-fill); color: var(--bg); }
+.add-task-date-picker-day.other-month { opacity: 0.35; }
+.add-task-date-picker-day.past { opacity: 0.4; cursor: not-allowed; }
 .add-task-date-picker-viewport {
   overflow: hidden;
   width: 100%;
