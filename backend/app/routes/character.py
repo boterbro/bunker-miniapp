@@ -175,7 +175,7 @@ def get_character(
             from datetime import datetime as _dt
             start_date = _dt.strptime(life_started[:10], "%Y-%m-%d").date()
             today_date = _dt.strptime(today[:10], "%Y-%m-%d").date()
-            days_alive = max(0, (today_date - start_date).days)
+            days_alive = max(1, (today_date - start_date).days + 1)
         except Exception:
             pass
     return {
@@ -496,7 +496,8 @@ def spin_slots(user_id: int = Depends(get_user_id)):
 
 @router.get("/history")
 def get_history(user_id: int = Depends(get_user_id)):
-    """История событий и покупок (чатыми сообщениями, старые сверху)."""
+    """История событий и покупок (чатыми сообщениями, старые сверху). Храним только сегодня и вчера."""
+    db.prune_character_history(user_id)
     items = db.get_character_history(user_id)
     return {"items": items}
 
@@ -552,7 +553,7 @@ def get_achievements(user_id: int = Depends(get_user_id)):
         try:
             start_date = date.fromisoformat(life_started[:10])
             today_date = date.fromisoformat(today[:10])
-            days_alive = max(0, (today_date - start_date).days)
+            days_alive = max(1, (today_date - start_date).days + 1)
         except Exception:
             pass
     total_deaths = (player or {}).get("total_deaths") or 0

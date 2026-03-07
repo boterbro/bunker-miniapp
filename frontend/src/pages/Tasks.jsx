@@ -11,6 +11,7 @@ import {
   addSubtask,
   patchSubtask,
 } from '../lib/api'
+import * as storage from '../lib/storage'
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 const MONTHS = 'янв фев мар апр май июн июл авг сен окт ноя дек'.split(' ')
@@ -145,6 +146,8 @@ export default function Tasks() {
   const [recurringMonthOffset, setRecurringMonthOffset] = useState(0)
   const [recurringDates, setRecurringDates] = useState([])
   const [recurringManualDates, setRecurringManualDates] = useState([])
+  const [savedCategories, setSavedCategories] = useState([])
+  const [removedCategories, setRemovedCategories] = useState([])
   const recurringCalendarViewRef = useRef(null)
   const [recurringCalendarDragX, setRecurringCalendarDragX] = useState(0)
   const recurringTouchStartRef = useRef(null)
@@ -238,6 +241,25 @@ export default function Tasks() {
 
   useEffect(() => {
     loadAllTasks()
+  }, [])
+
+  useEffect(() => {
+    storage.getItem('category_suggestions').then((raw) => {
+      try {
+        const arr = raw ? JSON.parse(raw) : []
+        setSavedCategories(Array.isArray(arr) ? arr : [])
+      } catch {
+        setSavedCategories([])
+      }
+    })
+    storage.getItem('category_removed').then((raw) => {
+      try {
+        const arr = raw ? JSON.parse(raw) : []
+        setRemovedCategories(Array.isArray(arr) ? arr : [])
+      } catch {
+        setRemovedCategories([])
+      }
+    })
   }, [])
 
   useEffect(() => {
@@ -354,12 +376,20 @@ export default function Tasks() {
     const subtasks = newSubtasks.map((s) => s.trim()).filter(Boolean)
     const deadlines = recurringDates.length > 0 ? recurringDates : [newTaskDate || selectedDate || todayKey()]
     try {
+      const categoryToSave = newCategory.trim()
       for (const deadline of deadlines) {
         await createTask({
           title: newTitle.trim(),
-          category: newCategory.trim(),
+          category: categoryToSave,
           deadline,
           subtasks,
+        })
+      }
+      if (categoryToSave) {
+        setSavedCategories((prev) => {
+          const next = prev.includes(categoryToSave) ? prev : [...prev, categoryToSave]
+          storage.setItem('category_suggestions', JSON.stringify(next))
+          return next
         })
       }
       setShowAddModal(false)
@@ -383,8 +413,11 @@ export default function Tasks() {
 
   const allForCategories = [...tasks, ...monthTasks, ...allTasks]
   const categorySuggestions = Array.from(
-    new Set(allForCategories.map((t) => t.category).filter(Boolean)),
-  ).slice(0, 8)
+    new Set([
+      ...savedCategories,
+      ...allForCategories.map((t) => t.category).filter(Boolean),
+    ].filter((c) => c && !removedCategories.includes(c))),
+  ).slice(0, 12)
 
   function buildCalendarDays(offset) {
     const start = (() => {
@@ -799,6 +832,7 @@ export default function Tasks() {
                       <span className="task-subtask-count" title="Подзадачи"> ({t.subtasks_completed ?? 0}/{t.subtasks_total})</span>
                     )}
                   </span>
+                  {t.category && <span className="task-category">{t.category}</span>}
                 </div>
                 <div className="task-item-right">
                   <button
@@ -984,35 +1018,7 @@ export default function Tasks() {
               </label>
               {recurringEnabled && (
                 <div className="add-task-recurring-island card island add-task-recurring-island-expanded">
-                  <div className="add-task-recurring-mode-btns">
-                    <button type="button" className={recurringMode === 'single' ? 'active' : ''} onClick={() => { setRecurringMode('single'); setRecurringWeekdays([]); setRecurringWeekday(null); }}>Раз в неделю</button>
-                    <button type="button" className={recurringMode === 'multi' ? 'active' : ''} onClick={() => { setRecurringMode('multi'); setRecurringWeekday(null); setRecurringWeekdays([]); }}>Выбрать день</button>
-                    <button type="button" className={recurringMode === 'calendar' ? 'active' : ''} onClick={() => { setRecurringMode('calendar'); setRecurringManualDates(prev => recurringDates.length ? [...recurringDates] : prev); }}>Выбрать в календаре</button>
-                  </div>
-                  {recurringMode === 'single' && (
-                    <div className="add-task-recurring-weekdays">
-                      {RU_WEEKDAYS.map((_, i) => (
-                        <button key={i} type="button" className={recurringWeekday === i ? 'selected' : ''} onClick={() => setRecurringWeekday(i)}>{RU_WEEKDAYS[i]}</button>
-                      ))}
-                    </div>
-                  )}
-                  {recurringMode === 'multi' && (
-                    <div className="add-task-recurring-weekdays">
-                      {RU_WEEKDAYS.map((_, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          className={recurringWeekdays.includes(i) ? 'selected' : ''}
-                          onClick={() => setRecurringWeekdays((prev) => prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i])}
-                        >
-                          {RU_WEEKDAYS[i]}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {recurringMode === 'calendar' && (
-                    <p className="add-task-recurring-calendar-hint">Нажмите на нужные дни в календаре</p>
-                  )}
+                  <p className="add-task-recurring-calendar-hint">Нажмите на дни в календаре</p>
                   <div className="add-task-recurring-calendar-header">
                     <button type="button" className="add-task-date-picker-arrow" onClick={() => setRecurringMonthOffset((o) => o - 1)}>‹</button>
                     <span className="add-task-date-picker-month">
@@ -1048,19 +1054,18 @@ export default function Tasks() {
                         const bm = d.getMonth()
                         const days = buildCalendarForYearMonth(by, bm)
                         const todayKeyStr = todayKey()
-                        const isCalendarMode = recurringMode === 'calendar'
                         return days.map((x) => {
                           const key = formatDateKey(x)
                           const inMonth = x.getMonth() === bm
                           const isPast = key < todayKeyStr
-                          const isSelected = isCalendarMode ? recurringManualDates.includes(key) : recurringFilteredDates.includes(key)
-                          const canClick = isCalendarMode ? (inMonth && !isPast) : false
+                          const isSelected = recurringManualDates.includes(key)
+                          const canClick = inMonth && !isPast
                           return (
                             <button
                               key={key}
                               type="button"
                               className={`add-task-date-picker-day ${!inMonth ? 'other-month' : ''} ${isPast ? 'past' : ''} ${isSelected ? 'selected' : ''}`}
-                              disabled={!isCalendarMode && (isPast || !inMonth)}
+                              disabled={!canClick}
                               onClick={canClick ? () => setRecurringManualDates((prev) => prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]) : undefined}
                             >
                               {x.getDate()}
@@ -1072,11 +1077,11 @@ export default function Tasks() {
                   </div>
                   <button
                     type="button"
-                    className="add-task-reminder-picker-ok"
-                    disabled={(recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length) === 0}
-                    onClick={() => setRecurringDates(recurringMode === 'calendar' ? [...recurringManualDates].sort() : recurringFilteredDates)}
+                    className="add-task-recurring-apply-btn"
+                    disabled={recurringManualDates.length === 0}
+                    onClick={() => setRecurringDates([...recurringManualDates].sort())}
                   >
-                    Добавить на {recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length} дн.
+                    На {recurringManualDates.length} дн.
                   </button>
                 </div>
               )}
@@ -1096,7 +1101,26 @@ export default function Tasks() {
             {categorySuggestions.length > 0 && (
               <div className="category-suggestions add-task-chips">
                 {categorySuggestions.map((cat) => (
-                  <button key={cat} type="button" className="category-chip" onClick={() => setNewCategory(cat)}>{cat}</button>
+                  <span key={cat} className="category-chip-wrap">
+                    <button type="button" className="category-chip" onClick={() => setNewCategory(cat)}>{cat}</button>
+                    <button
+                      type="button"
+                      className="category-chip-remove"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (window.confirm('Точно удалить категорию из списка подсказок?')) {
+                          setRemovedCategories((prev) => {
+                            const next = prev.includes(cat) ? prev : [...prev, cat]
+                            storage.setItem('category_removed', JSON.stringify(next))
+                            return next
+                          })
+                        }
+                      }}
+                      aria-label="Удалить из подсказок"
+                    >
+                      <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden><path d="M2 2l8 8M10 2L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
+                    </button>
+                  </span>
                 ))}
               </div>
             )}
@@ -1151,6 +1175,7 @@ export default function Tasks() {
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
+                        {t.category && <div className="task-category matrix-category">{t.category}</div>}
                       </div>
                     </li>
                   ))}
@@ -1167,6 +1192,7 @@ export default function Tasks() {
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
+                        {t.category && <div className="task-category matrix-category">{t.category}</div>}
                       </div>
                     </li>
                   ))}
@@ -1183,6 +1209,7 @@ export default function Tasks() {
                       <div>
                         <div className="task-name">{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
+                        {t.category && <div className="task-category matrix-category">{t.category}</div>}
                       </div>
                     </li>
                   ))}
@@ -1199,6 +1226,7 @@ export default function Tasks() {
                       <div>
                         <div className="task-name" style={{ textDecoration: 'line-through', opacity: 0.8 }}>{t.title}</div>
                         <div className="task-date">{formatDeadline(t.deadline)}</div>
+                        {t.category && <div className="task-category matrix-category">{t.category}</div>}
                       </div>
                     </li>
                   ))}

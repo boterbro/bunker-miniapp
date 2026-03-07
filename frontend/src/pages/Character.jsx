@@ -420,7 +420,10 @@ export default function Character() {
   return (
     <div className="character-page">
       <header className="character-header">
-        <span style={{ fontSize: 18 }}>Персонаж</span>
+        <span className="character-header-title">Персонаж</span>
+        <span className="character-header-days-island card island" title="Дней жив персонаж">
+          {loading ? '—' : (character?.days_alive ?? 0)} дн.
+        </span>
         <div className="character-header-buttons">
           <button
             type="button"
@@ -432,9 +435,6 @@ export default function Character() {
               <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.5L5.7 21l2.3-7-6-4.6h7.6L12 2z" fill="currentColor" />
             </svg>
           </button>
-          <span className="character-header-days-island card island" title="Дней жив персонаж">
-            {loading ? '—' : (character?.days_alive ?? 0)} дн.
-          </span>
           <button
             type="button"
             className="character-header-history-btn"
@@ -663,12 +663,26 @@ export default function Character() {
               <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
             ) : (
               <div className="character-history-messages">
-                {historyItems.map((it) => (
+                {(function groupHistory(items) {
+                  const grouped = []
+                  for (const it of items) {
+                    const last = grouped[grouped.length - 1]
+                    if (last && last.kind === it.kind && last.message === it.message) {
+                      last.count = (last.count || 1) + 1
+                      continue
+                    }
+                    grouped.push({ ...it, count: 1 })
+                  }
+                  return grouped
+                })(historyItems).map((it) => (
                   <div key={it.id} className={`character-history-bubble character-history-bubble-${it.kind.replace(/_/g, '-')}`}>
                     {it.kind === 'night_event' && (
                       <span className="character-history-bubble-night-badge">Ночное событие</span>
                     )}
-                    <span className="character-history-bubble-text">{it.message}</span>
+                    <span className="character-history-bubble-text">
+                      {it.message}
+                      {(it.count || 0) > 1 && <span className="character-history-bubble-count"> ×{it.count}</span>}
+                    </span>
                     {it.created_at && (
                       <span className="character-history-bubble-time">
                         {formatHistoryTime(it.created_at)}

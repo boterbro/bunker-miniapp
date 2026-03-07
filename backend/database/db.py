@@ -346,6 +346,17 @@ class Database:
         conn.commit()
         conn.close()
 
+    def prune_character_history(self, user_id: int) -> None:
+        """Удалить записи истории старше вчерашнего дня (хранить только сегодня и вчера)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            "DELETE FROM character_history WHERE user_id = ? AND date(created_at) < date('now', '-1 day')",
+            (user_id,),
+        )
+        conn.commit()
+        conn.close()
+
     def get_character_history(self, user_id: int, limit: int = 200) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()

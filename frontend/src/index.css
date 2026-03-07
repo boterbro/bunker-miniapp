@@ -489,15 +489,38 @@ input, select {
   flex-shrink: 0;
 }
 .task-category {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-muted);
-  margin-left: 8px;
+  margin-top: 2px;
+  display: block;
+}
+.matrix-category {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
 }
 .category-suggestions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin: 4px 0 10px;
+}
+.category-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.category-chip-wrap .category-chip {
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 0;
 }
 .category-chip {
   padding: 4px 10px;
@@ -507,9 +530,25 @@ input, select {
   color: var(--text-muted);
   font-size: 12px;
 }
+.category-chip-wrap:hover,
 .category-chip:hover {
   background: var(--border);
   color: var(--text);
+}
+.category-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.category-chip-remove:hover {
+  color: var(--text);
+  background: var(--bg-elevated);
 }
 .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
 .task-item-right {
@@ -926,52 +965,29 @@ input, select {
   padding: 16px 18px;
   max-width: 100%;
 }
-.add-task-recurring-mode-btns {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.add-task-recurring-mode-btns button {
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
-  font-size: 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.add-task-recurring-mode-btns button.active {
-  background: var(--progress-fill);
-  color: var(--bg);
-  border-color: var(--progress-fill);
-}
-.add-task-recurring-weekdays {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.add-task-recurring-weekdays button {
-  padding: 8px 12px;
-  font-size: 13px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-  cursor: pointer;
-}
-.add-task-recurring-weekdays button.selected {
-  background: var(--progress-fill);
-  color: var(--bg);
-  border-color: var(--progress-fill);
-}
 .add-task-recurring-calendar-hint {
   font-size: 13px;
   color: var(--text-muted);
   margin: 0 0 10px;
+}
+.add-task-recurring-apply-btn {
+  width: 100%;
+  padding: 10px 14px;
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--progress-fill);
+  color: var(--bg);
+  cursor: pointer;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.add-task-recurring-apply-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.add-task-recurring-apply-btn:not(:disabled):hover {
+  filter: brightness(1.05);
 }
 .add-task-recurring-calendar-header {
   display: flex;
@@ -986,9 +1002,39 @@ input, select {
 .add-task-recurring-calendar-grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 4px;
+  gap: 6px;
   text-align: center;
   font-size: 13px;
+}
+.add-task-recurring-calendar-grid .add-task-date-picker-day {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+.add-task-recurring-calendar-grid .add-task-date-picker-day.other-month {
+  opacity: 0.4;
+}
+.add-task-recurring-calendar-grid .add-task-date-picker-day.past {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.add-task-recurring-calendar-grid .add-task-date-picker-day.selected {
+  background: var(--progress-fill);
+  color: var(--bg);
+  border-color: var(--progress-fill);
+}
+.add-task-recurring-calendar-grid .add-task-date-picker-day:not(.past):not(.other-month):hover {
+  background: var(--border);
 }
 .add-task-recurring-picker {
   padding: 20px;
@@ -1370,18 +1416,17 @@ input, select {
 
 /* ---------- Персонаж ---------- */
 .character-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 12px 14px;
   background: var(--bg);
   color: var(--text);
   font-weight: 600;
 }
-.character-header-buttons {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.character-header-title {
+  font-size: 18px;
 }
 .character-header-days-island {
   font-size: 13px;
@@ -1392,6 +1437,13 @@ input, select {
   min-width: 3.5em;
   text-align: center;
   line-height: 1.2;
+  justify-self: center;
+}
+.character-header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: end;
 }
 .character-header-history-btn {
   display: flex;
@@ -1546,6 +1598,11 @@ input, select {
 .character-history-bubble-use { border-left: 3px solid var(--progress-fill); }
 .character-history-bubble-text {
   display: block;
+}
+.character-history-bubble-count {
+  margin-left: 4px;
+  opacity: 0.9;
+  font-weight: 600;
 }
 .character-history-bubble-time {
   display: block;
