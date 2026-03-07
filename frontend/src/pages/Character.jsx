@@ -194,6 +194,7 @@ export default function Character() {
     try {
       await buyItem(itemId)
       load()
+      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -206,6 +207,7 @@ export default function Character() {
     try {
       const res = await useItem(itemId)
       if (res.character) setCharacter(res.character)
+      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -218,6 +220,7 @@ export default function Character() {
     try {
       const res = await regenHp()
       if (res.character) setCharacter(res.character)
+      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -242,6 +245,7 @@ export default function Character() {
         setSlotsResult({ symbols: res.symbols, payout: res.payout })
         setSlotsSpinning(false)
       }, 1200)
+      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       if (slotsIntervalRef.current) clearInterval(slotsIntervalRef.current)
       setSlotsSpinning(false)
@@ -262,6 +266,7 @@ export default function Character() {
       if (res.character) setCharacter(res.character)
       else if (res.died) load()
       if (res?.character) setEventCooldownSec(6 * 3600)
+      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
       if (e.cooldownRemainingSec != null) setEventCooldownSec(e.cooldownRemainingSec)
@@ -675,7 +680,7 @@ export default function Character() {
                   }
                   return grouped
                 })(historyItems).map((it) => (
-                  <div key={it.id} className={`character-history-bubble character-history-bubble-${it.kind.replace(/_/g, '-')}`}>
+                  <div key={it.id} className={`character-history-bubble character-history-bubble-${(it.kind || 'event').replace(/_/g, '-')}`}>
                     {it.kind === 'night_event' && (
                       <span className="character-history-bubble-night-badge">Ночное событие</span>
                     )}

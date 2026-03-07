@@ -1579,9 +1579,11 @@ input, select {
   color: var(--text);
 }
 .character-history-bubble-purchase { border-left: 3px solid var(--progress-fill); }
-.character-history-bubble-event { border-left: 3px solid var(--text-muted); }
+.character-history-bubble-event,
 .character-history-bubble-night-event {
-  border-left: 3px solid #1a3a52;
+  border-left: 3px solid #2563eb;
+}
+.character-history-bubble-night-event {
   background: var(--bg-elevated);
 }
 .character-history-bubble-night-badge {
@@ -1596,6 +1598,8 @@ input, select {
   border-left: 3px solid #d4a017;
 }
 .character-history-bubble-use { border-left: 3px solid var(--progress-fill); }
+/* любой неизвестный kind отображаем с синей полосой (как событие) */
+.character-history-bubble-default { border-left: 3px solid #2563eb; }
 .character-history-bubble-text {
   display: block;
 }
