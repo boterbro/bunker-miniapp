@@ -1,11 +1,8 @@
 """API персонажа: статы, инвентарь, магазин, событие, слоты."""
-import logging
 from datetime import date, datetime, timedelta
 import random
 
 from fastapi import APIRouter, Depends, HTTPException
-
-logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 
 from config import get_user_date_after_0300
@@ -390,11 +387,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         cons = event.get("consequences", {})
         suffix = _format_consequences(cons)
         msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
-    try:
-        db.add_character_history(user_id, "event", msg)
-    except Exception as e:
-        logger.exception("История: не удалось записать событие по кнопке: %s", e)
-        raise
+    db.add_character_history(user_id, "event", msg)
     db.set_last_manual_event_ts(user_id)
     if result == "prevented":
         db.increment_events_avoided(user_id)
@@ -509,7 +502,6 @@ def spin_slots(user_id: int = Depends(get_user_id)):
 def get_history(user_id: int = Depends(get_user_id)):
     """История: ночные автособытия и события по кнопке (как чат, новое снизу)."""
     items = db.get_character_history(user_id)
-    logger.debug("get_history user_id=%s items=%s", user_id, len(items))
     return {"items": items}
 
 

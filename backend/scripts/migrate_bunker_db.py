@@ -107,11 +107,6 @@ def migrate(db_path: str) -> None:
         """)
         print("  + table daily_task_bonus_dates")
 
-    # Очистить историю событий у всех (только ночные и кнопочные события пишутся заново)
-    cursor.execute("DELETE FROM character_history")
-    if cursor.rowcount >= 0:
-        print("  character_history: очищена")
-
     conn.commit()
     conn.close()
 
