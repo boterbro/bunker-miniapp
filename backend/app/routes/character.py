@@ -91,7 +91,7 @@ def _try_apply_night_phase(user_id: int) -> None:
         return
     db.change_hunger(user_id, -2)
     db.change_thirst(user_id, -2)
-    db.add_character_history(user_id, "event", f"Ночной сброс (-2 голод, -2 жажда)")
+    db.add_character_history(user_id, "night_event", f"Ночной сброс (-2 голод, -2 жажда)")
     event = select_event(user_id)
     result = apply_event_to_player(user_id, event)
     player = db.get_player(user_id)
@@ -106,7 +106,7 @@ def _try_apply_night_phase(user_id: int) -> None:
             msg = f"{event.get('name', 'Событие')}: (избежано{item_part})"
         else:
             msg = f"{event.get('name', 'Событие')}: {event.get('description', '')} {suffix}".strip()
-        db.add_character_history(user_id, "event", msg)
+        db.add_character_history(user_id, "night_event", msg)
     db.set_last_auto_event_date(user_id, today)
 
 
@@ -354,6 +354,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
     db.add_character_history(user_id, "event", msg)
     db.set_last_manual_event_ts(user_id)
+    cons = event.get("consequences", {}) if not died else {}
     return {
         "event": {
             "id": event.get("id"),
@@ -363,6 +364,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         "result": result,
         "died": died,
         "text": text,
+        "consequences": cons,
         "character": character,
     }
 

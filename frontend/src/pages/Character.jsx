@@ -29,6 +29,26 @@ const ITEM_EMOJI = {
   ремкомплект: '🛠',
 }
 
+const CONSEQUENCE_LABELS = {
+  health: 'HP',
+  hunger: 'голод',
+  thirst: 'жажда',
+  soup: 'суп',
+  water: 'вода',
+  coins: 'монет',
+}
+
+function formatConsequences(cons) {
+  if (!cons || typeof cons !== 'object') return ''
+  const parts = Object.entries(cons).map(([key, delta]) => {
+    const label = CONSEQUENCE_LABELS[key] || key
+    const n = Number(delta)
+    if (!Number.isFinite(n)) return ''
+    return n < 0 ? `${n} ${label}` : `+${n} ${label}`
+  })
+  return parts.filter(Boolean).join(', ')
+}
+
 const USABLE_ITEMS = ['суп', 'вода', 'аптечка']
 const ITEM_ID_BY_NAME = { суп: 'soup', вода: 'water', аптечка: 'medkit' }
 
@@ -445,6 +465,11 @@ export default function Character() {
             {eventResult.died && ' — Смерть и воскрешение'}
           </h4>
           <p className="character-event-text">{eventResult.text}</p>
+          {formatConsequences(eventResult.consequences) && (
+            <p className="character-event-consequences">
+              Последствия: {formatConsequences(eventResult.consequences)}
+            </p>
+          )}
           <button type="button" className="character-btn character-btn-secondary" onClick={() => setEventResult(null)}>Закрыть</button>
         </div>
       )}
@@ -465,7 +490,10 @@ export default function Character() {
             ) : (
               <div className="character-history-messages">
                 {historyItems.map((it) => (
-                  <div key={it.id} className={`character-history-bubble character-history-bubble-${it.kind}`}>
+                  <div key={it.id} className={`character-history-bubble character-history-bubble-${it.kind.replace(/_/g, '-')}`}>
+                    {it.kind === 'night_event' && (
+                      <span className="character-history-bubble-night-badge">Ночное событие</span>
+                    )}
                     <span className="character-history-bubble-text">{it.message}</span>
                     {it.created_at && (
                       <span className="character-history-bubble-time">

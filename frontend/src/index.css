@@ -1208,6 +1208,18 @@ input, select {
 }
 .character-history-bubble-purchase { border-left: 3px solid var(--progress-fill); }
 .character-history-bubble-event { border-left: 3px solid var(--text-muted); }
+.character-history-bubble-night-event {
+  border-left: 3px solid var(--tg-theme-button-color, #2ea043);
+  background: var(--bg-elevated);
+}
+.character-history-bubble-night-badge {
+  display: inline-block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tg-theme-button-color, #2ea043);
+  margin-bottom: 4px;
+}
 .character-history-bubble-use { border-left: 3px solid var(--progress-fill); }
 .character-history-bubble-text {
   display: block;
@@ -1349,6 +1361,15 @@ input, select {
 .character-event-died .character-event-title { color: var(--overdue); }
 .character-event-title { font-size: 15px; margin: 0 0 8px; }
 .character-event-text { margin: 0 0 12px; font-size: 14px; color: var(--text-muted); }
+.character-event-consequences {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text);
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--progress-fill);
+}
 .character-btn-secondary {
   background: var(--border);
   color: var(--text);
