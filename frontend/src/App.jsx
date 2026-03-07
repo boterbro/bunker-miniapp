@@ -83,9 +83,6 @@ export default function App() {
           <div className="onboarding-card">
             <p className="onboarding-text">{ONBOARDING_SLIDES[onboardingSlide].text}</p>
             <div className="onboarding-actions">
-              <button type="button" className="onboarding-skip" onClick={closeOnboarding}>
-                Пропустить
-              </button>
               <button type="button" className="onboarding-next" onClick={nextOnboarding}>
                 {onboardingSlide >= ONBOARDING_SLIDES.length - 1 ? 'Понятно' : 'Далее'}
               </button>

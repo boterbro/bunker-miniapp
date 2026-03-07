@@ -1829,6 +1829,16 @@ input, select {
   color: var(--text);
 }
 .room-editor-section-label:first-of-type { margin-top: 0; }
+.room-editor-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  font-size: 14px;
+  color: var(--text);
+  cursor: pointer;
+}
+.room-editor-checkbox-row input { accent-color: var(--progress-fill); }
 .room-editor-character-mode-hint {
   margin: 4px 0 10px;
   font-size: 12px;
@@ -1942,19 +1952,8 @@ input, select {
 }
 .onboarding-actions {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
 }
-.onboarding-skip {
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-  padding: 10px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 14px;
-  cursor: pointer;
-}
-.onboarding-skip:hover { color: var(--text); }
 .onboarding-next {
   background: var(--progress-fill);
   border: 1px solid var(--progress-fill);

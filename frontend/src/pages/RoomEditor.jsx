@@ -48,6 +48,7 @@ export default function RoomEditor() {
   const [copied, setCopied] = useState(false)
   const [dragging, setDragging] = useState(null)
   const [characterSlotIndex, setCharacterSlotIndex] = useState(2)
+  const [showNightOverlay, setShowNightOverlay] = useState(false)
   const [adminAllowed, setAdminAllowed] = useState(null)
 
   useEffect(() => {
@@ -253,6 +254,7 @@ export default ${JSON.stringify(toExport, null, 2)}
             showCoordGrid
             editorMode
             editorTimeSlot={characterSlotIndex}
+            previewNightOverlay={showNightOverlay}
           />
         </div>
         <svg
@@ -318,6 +320,15 @@ export default ${JSON.stringify(toExport, null, 2)}
         <p className="room-editor-hint">
           Перетаскивай объекты пальцем по превью. Позиция (x, y) и масштаб — в полях ниже. Соотношение сторон сохраняется.
         </p>
+
+        <label className="room-editor-checkbox-row">
+          <input
+            type="checkbox"
+            checked={showNightOverlay}
+            onChange={(e) => setShowNightOverlay(e.target.checked)}
+          />
+          <span>Показать ночной слой (полупрозрачный фон)</span>
+        </label>
 
         <p className="room-editor-hint room-editor-section-label">Персонаж (позиции по времени суток)</p>
         <p className="room-editor-hint room-editor-character-mode-hint">

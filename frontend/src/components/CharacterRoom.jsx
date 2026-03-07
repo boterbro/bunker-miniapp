@@ -107,6 +107,7 @@ export default function CharacterRoom({
   editorMode = false,
   editorTimeSlot = 0,
   timezone = '',
+  previewNightOverlay = false,
 }) {
   const layout = layoutProp || roomLayout
   const inv = useMemo(() => getInventoryMap(inventory), [inventory])
@@ -122,6 +123,7 @@ export default function CharacterRoom({
   useEffect(() => setBgFailed(false), [backgroundTexture])
   useEffect(() => setSkinFailed(false), [characterSkin])
   const isSleeping = editorMode ? false : getIsSleeping(timezone)
+  const showNightOverlay = isSleeping || previewNightOverlay
   const effectiveSlot = editorMode ? editorTimeSlot : slot
   const pos = (layout.character && layout.character[effectiveSlot]) ? layout.character[effectiveSlot] : DEFAULT_POSITIONS[effectiveSlot]
   const base = textureBase || ''
@@ -422,6 +424,18 @@ export default function CharacterRoom({
             fallback={
               <rect x={tk.x} y={tk.y} width={tk.width} height={tk.height} rx="0.5" fill="#353a35" stroke="#454a45" strokeWidth="0.5" />
             }
+          />
+        )}
+
+        {/* Ночной полупрозрачный слой поверх всего (когда персонаж спит); чуть шире фона */}
+        {showNightOverlay && (
+          <image
+            href={url('background_night.png')}
+            x={-20}
+            y={-12}
+            width={400}
+            height={224}
+            preserveAspectRatio="xMidYMid slice"
           />
         )}
 
