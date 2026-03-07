@@ -206,7 +206,7 @@ export default function Character() {
     setUseLoading(itemId)
     try {
       const res = await useItem(itemId)
-      if (res.character) setCharacter(res.character)
+      if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
@@ -219,7 +219,7 @@ export default function Character() {
     setRegenLoading(true)
     try {
       const res = await regenHp()
-      if (res.character) setCharacter(res.character)
+      if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
@@ -237,7 +237,7 @@ export default function Character() {
     slotsIntervalRef.current = setInterval(tick, 120)
     try {
       const res = await spinSlots()
-      if (res.character) setCharacter(res.character)
+      if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       setTimeout(() => {
         if (slotsIntervalRef.current) clearInterval(slotsIntervalRef.current)
         slotsIntervalRef.current = null
@@ -263,7 +263,7 @@ export default function Character() {
     try {
       const res = await triggerEvent()
       setEventResult(res)
-      if (res.character) setCharacter(res.character)
+      if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       else if (res.died) load()
       if (res?.character) setEventCooldownSec(6 * 3600)
       if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
@@ -427,7 +427,7 @@ export default function Character() {
       <header className="character-header">
         <span className="character-header-title">Персонаж</span>
         <span className="character-header-days-island card island" title="Дней жив персонаж">
-          {loading ? '—' : (character?.days_alive ?? 0)} дн.
+          {loading ? '—' : Math.max(1, character?.days_alive ?? 0)} дн.
         </span>
         <div className="character-header-buttons">
           <button
@@ -668,26 +668,12 @@ export default function Character() {
               <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
             ) : (
               <div className="character-history-messages">
-                {(function groupHistory(items) {
-                  const grouped = []
-                  for (const it of items) {
-                    const last = grouped[grouped.length - 1]
-                    if (last && last.kind === it.kind && last.message === it.message) {
-                      last.count = (last.count || 1) + 1
-                      continue
-                    }
-                    grouped.push({ ...it, count: 1 })
-                  }
-                  return grouped
-                })(historyItems).map((it) => (
+                {historyItems.map((it) => (
                   <div key={it.id} className={`character-history-bubble character-history-bubble-${(it.kind || 'event').replace(/_/g, '-')}`}>
                     {it.kind === 'night_event' && (
                       <span className="character-history-bubble-night-badge">Ночное событие</span>
                     )}
-                    <span className="character-history-bubble-text">
-                      {it.message}
-                      {(it.count || 0) > 1 && <span className="character-history-bubble-count"> ×{it.count}</span>}
-                    </span>
+                    <span className="character-history-bubble-text">{it.message}</span>
                     {it.created_at && (
                       <span className="character-history-bubble-time">
                         {formatHistoryTime(it.created_at)}

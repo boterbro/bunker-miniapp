@@ -30,6 +30,21 @@ CONSEQUENCE_LABELS = {
 }
 
 
+def _days_alive_for_player(player: dict) -> int:
+    """Число прожитых дней (минимум 1)."""
+    life_started = player.get("life_started_at") if player else None
+    if not life_started:
+        return 1
+    try:
+        tz_str = (player or {}).get("timezone") or "Europe/Moscow"
+        today = get_user_date_after_0300(tz_str)
+        start_date = datetime.strptime(life_started[:10], "%Y-%m-%d").date()
+        today_date = datetime.strptime(today[:10], "%Y-%m-%d").date()
+        return max(1, (today_date - start_date).days + 1)
+    except Exception:
+        return 1
+
+
 def _format_consequences(cons: dict) -> str:
     """Форматирует последствия для истории: (-2 HP, -3 суп, +15 монет)."""
     if not cons:
@@ -168,16 +183,7 @@ def get_character(
                 event_cooldown_remaining_sec = int((next_at - now).total_seconds())
         except Exception:
             pass
-    days_alive = 0
-    life_started = player.get("life_started_at")
-    if life_started:
-        try:
-            from datetime import datetime as _dt
-            start_date = _dt.strptime(life_started[:10], "%Y-%m-%d").date()
-            today_date = _dt.strptime(today[:10], "%Y-%m-%d").date()
-            days_alive = max(1, (today_date - start_date).days + 1)
-        except Exception:
-            pass
+    days_alive = _days_alive_for_player(player)
     return {
         "coins": player.get("coins", 0),
         "health": player.get("health", 10),
@@ -217,6 +223,7 @@ def regen_hp(user_id: int = Depends(get_user_id)):
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
             "can_regen": False,
+            "days_alive": _days_alive_for_player(player),
         },
     }
 
@@ -278,6 +285,7 @@ def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
             "hunger": player.get("hunger", 10),
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
+            "days_alive": _days_alive_for_player(player),
         },
     }
 
@@ -370,6 +378,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
             "hunger": player.get("hunger", 10),
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
+            "days_alive": _days_alive_for_player(player),
         }
     event_name = event.get("name", "Событие")
     if result == "prevented":
@@ -487,6 +496,7 @@ def spin_slots(user_id: int = Depends(get_user_id)):
             "hunger": player.get("hunger", 10),
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
+            "days_alive": _days_alive_for_player(player),
         },
         "slots_spins_count": player.get("slots_spins_count", 0),
         "slots_total_spent": player.get("slots_total_spent", 0),
@@ -496,8 +506,7 @@ def spin_slots(user_id: int = Depends(get_user_id)):
 
 @router.get("/history")
 def get_history(user_id: int = Depends(get_user_id)):
-    """История событий и покупок (чатыми сообщениями, старые сверху). Храним только сегодня и вчера."""
-    db.prune_character_history(user_id)
+    """История событий и покупок (последние сверху)."""
     items = db.get_character_history(user_id)
     return {"items": items}
 
