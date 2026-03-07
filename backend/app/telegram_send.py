@@ -1,7 +1,10 @@
 """Отправка сообщений в Telegram от имени бота (напоминания, рассылка)."""
-import os
+import json
+import logging
 import urllib.parse
 import urllib.request
+
+logger = logging.getLogger(__name__)
 
 
 def send_telegram_message(chat_id: int, text: str, token: str) -> bool:
@@ -17,6 +20,17 @@ def send_telegram_message(chat_id: int, text: str, token: str) -> bool:
     req = urllib.request.Request(url, data=data, method="POST", headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status == 200
-    except Exception:
+            if resp.status != 200:
+                return False
+            body = resp.read().decode()
+            try:
+                out = json.loads(body)
+                if not out.get("ok", False):
+                    logger.warning("Telegram API ok=false: %s", out.get("description", body[:200]))
+                    return False
+                return True
+            except json.JSONDecodeError:
+                return True
+    except Exception as e:
+        logger.warning("Telegram send failed: %s", e)
         return False

@@ -149,6 +149,7 @@ export default function Tasks() {
   const [recurringWeekdays, setRecurringWeekdays] = useState([])
   const [recurringMonthOffset, setRecurringMonthOffset] = useState(0)
   const [recurringDates, setRecurringDates] = useState([])
+  const [recurringManualDates, setRecurringManualDates] = useState([])
   const recurringCalendarViewRef = useRef(null)
   const [recurringCalendarDragX, setRecurringCalendarDragX] = useState(0)
   const recurringTouchStartRef = useRef(null)
@@ -786,16 +787,25 @@ export default function Tasks() {
                 className="task-item"
                 onClick={() => setDetailTask(t)}
               >
-                <button
-                  type="button"
-                  className={`task-circle ${t.status === 'completed' ? 'filled' : ''}`}
-                  onClick={(e) => { e.stopPropagation(); handleToggleComplete(t) }}
+                <div
+                  className="task-circle-hit"
+                  onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleToggleComplete(t); } }}
                   aria-label={t.status === 'completed' ? 'Вернуть в активные' : 'Отметить выполненной'}
                 >
-                  {t.status === 'completed' && (
-                    <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    className={`task-circle ${t.status === 'completed' ? 'filled' : ''}`}
+                    tabIndex={-1}
+                    aria-hidden
+                  >
+                    {t.status === 'completed' && (
+                      <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                    )}
+                  </button>
+                </div>
                 <div className="task-content">
                   <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
                   <span className="task-deadline">
@@ -805,14 +815,21 @@ export default function Tasks() {
                     )}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  className="task-delete-btn"
-                  onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
-                  aria-label="Удалить"
-                >
-                  <svg className="task-delete-icon" viewBox="0 0 14 14" aria-hidden><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
-                </button>
+                <div className="task-item-right">
+                  {t.remind_at && (
+                    <span className="task-remind-icon" title="Напоминание установлено" aria-hidden>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className="task-delete-btn"
+                    onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
+                    aria-label="Удалить"
+                  >
+                    <svg className="task-delete-icon" viewBox="0 0 14 14" aria-hidden><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -820,7 +837,24 @@ export default function Tasks() {
       </div>
 
       <div className="add-task-wrap">
-        <button type="button" className="add-task-btn island" onClick={() => { setShowAddModal(true); setAddError(''); setNewTaskDate(selectedDate); setShowAddTaskDatePicker(false); setPickerMonthOffset(0); }}>
+        <button type="button" className="add-task-btn island" onClick={() => {
+          setShowAddModal(true);
+          setAddError('');
+          setNewTaskDate(selectedDate);
+          setShowAddTaskDatePicker(false);
+          setPickerMonthOffset(0);
+          setNewTitle('');
+          setNewCategory('');
+          setNewSubtasks(['']);
+          setReminderEnabled(false);
+          setReminderHour(9);
+          setReminderMinute(0);
+          setRecurringEnabled(false);
+          setRecurringDates([]);
+          setRecurringWeekday(null);
+          setRecurringWeekdays([]);
+          setRecurringManualDates([]);
+        }}>
           + Добавить задачу
         </button>
         <button type="button" className="add-task-btn island" onClick={() => setShowMatrix(true)}>
@@ -993,7 +1027,7 @@ export default function Tasks() {
               </label>
               {recurringEnabled && (
                 <div className="add-task-recurring-island card island">
-                  <button type="button" className="add-task-reminder-time-btn" onClick={() => { setShowRecurringPicker(true); setRecurringMonthOffset(0); setRecurringWeekday(null); setRecurringWeekdays([]); }}>
+                  <button type="button" className="add-task-reminder-time-btn" onClick={() => { setShowRecurringPicker(true); setRecurringMonthOffset(0); setRecurringWeekday(null); setRecurringWeekdays([]); setRecurringManualDates([...recurringDates]); }}>
                     {recurringDates.length > 0 ? `Добавить на ${recurringDates.length} дн.` : 'Выбрать период'}
                   </button>
                 </div>
@@ -1005,6 +1039,7 @@ export default function Tasks() {
                   <div className="add-task-recurring-mode-btns">
                     <button type="button" className={recurringMode === 'single' ? 'active' : ''} onClick={() => { setRecurringMode('single'); setRecurringWeekdays([]); setRecurringWeekday(null); }}>Раз в неделю</button>
                     <button type="button" className={recurringMode === 'multi' ? 'active' : ''} onClick={() => { setRecurringMode('multi'); setRecurringWeekday(null); setRecurringWeekdays([]); }}>Выбрать день</button>
+                    <button type="button" className={recurringMode === 'calendar' ? 'active' : ''} onClick={() => setRecurringMode('calendar')}>Выбрать в календаре</button>
                   </div>
                   {recurringMode === 'single' && (
                     <div className="add-task-recurring-weekdays">
@@ -1026,6 +1061,9 @@ export default function Tasks() {
                         </button>
                       ))}
                     </div>
+                  )}
+                  {recurringMode === 'calendar' && (
+                    <p className="add-task-recurring-calendar-hint">Нажмите на нужные дни в календаре</p>
                   )}
                   <div className="add-task-recurring-calendar-header">
                     <button type="button" className="add-task-date-picker-arrow" onClick={() => setRecurringMonthOffset((o) => o - 1)}>‹</button>
@@ -1062,17 +1100,20 @@ export default function Tasks() {
                         const bm = d.getMonth()
                         const days = buildCalendarForYearMonth(by, bm)
                         const todayKeyStr = todayKey()
+                        const isCalendarMode = recurringMode === 'calendar'
                         return days.map((x) => {
                           const key = formatDateKey(x)
                           const inMonth = x.getMonth() === bm
                           const isPast = key < todayKeyStr
-                          const isSelected = recurringFilteredDates.includes(key)
+                          const isSelected = isCalendarMode ? recurringManualDates.includes(key) : recurringFilteredDates.includes(key)
+                          const canClick = isCalendarMode ? (inMonth && !isPast) : false
                           return (
                             <button
                               key={key}
                               type="button"
                               className={`add-task-date-picker-day ${!inMonth ? 'other-month' : ''} ${isPast ? 'past' : ''} ${isSelected ? 'selected' : ''}`}
-                              disabled={isPast || !inMonth}
+                              disabled={!isCalendarMode && (isPast || !inMonth)}
+                              onClick={canClick ? () => setRecurringManualDates((prev) => prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]) : undefined}
                             >
                               {x.getDate()}
                             </button>
@@ -1084,10 +1125,13 @@ export default function Tasks() {
                   <button
                     type="button"
                     className="add-task-reminder-picker-ok"
-                    disabled={recurringFilteredDates.length === 0}
-                    onClick={() => { setRecurringDates(recurringFilteredDates); setShowRecurringPicker(false); }}
+                    disabled={(recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length) === 0}
+                    onClick={() => {
+                      setRecurringDates(recurringMode === 'calendar' ? [...recurringManualDates].sort() : recurringFilteredDates);
+                      setShowRecurringPicker(false);
+                    }}
                   >
-                    Добавить на {recurringFilteredDates.length} дн.
+                    Добавить на {recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length} дн.
                   </button>
                 </div>
               </div>

@@ -68,7 +68,8 @@ def stats_by_dates(
 
 @router.post("")
 def create_task(body: CreateTaskBody, user_id: int = Depends(get_user_id)):
-    """Создать задачу. deadline — YYYY-MM-DD. Опционально subtasks — список заголовков подпунктов."""
+    """Создать задачу (всегда новую, без связки с существующими по названию/дате).
+    deadline — YYYY-MM-DD. Опционально subtasks — список заголовков подпунктов."""
     if not body.title.strip():
         raise HTTPException(status_code=400, detail="title required")
     if not body.deadline:

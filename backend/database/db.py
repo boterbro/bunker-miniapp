@@ -463,14 +463,15 @@ class Database:
         return result
 
     def get_tasks_due_reminder(self, now_iso: str) -> List[Dict[str, Any]]:
-        """Задачи, по которым пора отправить напоминание (remind_at <= now)."""
+        """Задачи, по которым пора отправить напоминание (remind_at <= now).
+        Сравниваем первые 19 символов (YYYY-MM-DDTHH:MM:SS), чтобы не ломаться на .000Z в БД."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
             '''SELECT id, user_id, title, remind_at FROM tasks
-               WHERE remind_at IS NOT NULL AND remind_at <= ?
+               WHERE remind_at IS NOT NULL AND substr(trim(remind_at), 1, 19) <= ?
                ORDER BY remind_at ASC''',
-            (now_iso,),
+            (now_iso[:19],),
         )
         rows = cursor.fetchall()
         conn.close()
@@ -496,12 +497,16 @@ class Database:
         remind_at: str | None = None,
         is_important: bool = False,
     ) -> int:
+        # Единый формат напоминания: YYYY-MM-DDTHH:MM:SS (19 символов) для надёжного сравнения в кроне
+        remind_at_normalized = None
+        if remind_at and str(remind_at).strip():
+            remind_at_normalized = str(remind_at).strip()[:19]
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
             '''INSERT INTO tasks (user_id, title, category, deadline, status, order_index, remind_at, is_important)
                VALUES (?, ?, ?, ?, 'active', ?, ?, ?)''',
-            (user_id, title, category or "", deadline, order_index, remind_at, 1 if is_important else 0),
+            (user_id, title, category or "", deadline, order_index, remind_at_normalized, 1 if is_important else 0),
         )
         task_id = cursor.lastrowid
         conn.commit()

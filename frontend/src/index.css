@@ -419,7 +419,7 @@ input, select {
 .task-list { list-style: none; padding: 0; margin: 0; }
 .task-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border);
@@ -429,6 +429,20 @@ input, select {
 .task-item:active { opacity: 0.9; }
 .task-checkbox { accent-color: var(--progress-fill); flex-shrink: 0; margin-top: 2px; }
 .task-checkbox-wrap { display: flex; align-items: center; }
+.task-circle-hit {
+  flex-shrink: 0;
+  padding: 10px;
+  margin: -10px 0 -10px -10px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.15s;
+}
+.task-circle-hit:hover { background: var(--bg-elevated); }
+.task-circle-hit:focus { outline: none; }
+.task-circle-hit:focus-visible { box-shadow: 0 0 0 2px var(--progress-fill); }
 .task-circle {
   width: 22px;
   height: 22px;
@@ -439,10 +453,10 @@ input, select {
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
+  pointer-events: none;
   transition: background 0.2s, border-color 0.2s;
-  margin-top: 2px;
 }
+.task-circle-hit .task-circle { margin: 0; }
 .task-circle.filled {
   background: var(--progress-fill);
   border-color: var(--progress-fill);
@@ -457,6 +471,8 @@ input, select {
   display: flex;
   flex-direction: column;
   gap: 0;
+  align-self: flex-start;
+  padding-top: 2px;
 }
 .task-content .task-title + .task-deadline { margin-left: 0; }
 .task-title { opacity: 1; display: block; }
@@ -496,6 +512,21 @@ input, select {
   color: var(--text);
 }
 .task-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.task-item-right {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.task-remind-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  padding: 4px;
+  line-height: 0;
+}
+.task-remind-icon svg { display: block; }
 .task-delete-btn {
   flex-shrink: 0;
   padding: 6px 8px;
@@ -896,9 +927,11 @@ input, select {
   display: flex;
   gap: 8px;
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 .add-task-recurring-mode-btns button {
   flex: 1;
+  min-width: 0;
   padding: 10px 12px;
   font-size: 14px;
   border-radius: var(--radius-sm);
@@ -931,6 +964,11 @@ input, select {
   background: var(--progress-fill);
   color: var(--bg);
   border-color: var(--progress-fill);
+}
+.add-task-recurring-calendar-hint {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 10px;
 }
 .add-task-recurring-calendar-header {
   display: flex;
