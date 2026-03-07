@@ -298,7 +298,7 @@ export async function triggerEvent() {
 }
 
 export function getCharacterHistory() {
-  return api('/api/character/history')
+  return api(`/api/character/history?t=${Date.now()}`)
 }
 
 export function getAchievements() {

@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 import random
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from config import get_user_date_after_0300
@@ -502,7 +503,10 @@ def spin_slots(user_id: int = Depends(get_user_id)):
 def get_history(user_id: int = Depends(get_user_id)):
     """История: ночные автособытия и события по кнопке (как чат, новое снизу)."""
     items = db.get_character_history(user_id)
-    return {"items": items}
+    return JSONResponse(
+        content={"items": items},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+    )
 
 
 # Достижения: id, короткое название, описание, цель, тип (ключ для current)

@@ -118,6 +118,8 @@ export default function Character() {
   const slotsIntervalRef = useRef(null)
   const historyScrollRef = useRef(null)
   const historyLoadingDelayRef = useRef(null)
+  const showHistoryRef = useRef(showHistory)
+  showHistoryRef.current = showHistory
   useEffect(() => {
     load()
   }, [])
@@ -262,7 +264,7 @@ export default function Character() {
       if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       else if (res.died) load()
       if (res?.character) setEventCooldownSec(6 * 3600)
-      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
+      if (showHistoryRef.current) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
       if (e.cooldownRemainingSec != null) setEventCooldownSec(e.cooldownRemainingSec)
@@ -293,6 +295,12 @@ export default function Character() {
       if (historyLoadingDelayRef.current) clearTimeout(historyLoadingDelayRef.current)
     }
   }, [showHistory])
+  const refreshHistory = () => {
+    if (!showHistory) return
+    getCharacterHistory()
+      .then((res) => setHistoryItems(res.items || []))
+      .catch(() => setHistoryItems([]))
+  }
 
   useEffect(() => {
     if (showHistory && historyItems.length > 0 && historyScrollRef.current) {
@@ -653,7 +661,10 @@ export default function Character() {
         <div className="character-history-fullscreen">
           <header className="character-history-header">
             <span className="character-history-title">История</span>
-            <button type="button" className="character-history-close" onClick={() => setShowHistory(false)} aria-label="Закрыть">✕</button>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <button type="button" className="character-history-close" onClick={refreshHistory} aria-label="Обновить" title="Обновить">↻</button>
+              <button type="button" className="character-history-close" onClick={() => setShowHistory(false)} aria-label="Закрыть">✕</button>
+            </div>
           </header>
           <div className="character-history-scroll" ref={historyScrollRef}>
             {historyShowLoadingLabel ? (
