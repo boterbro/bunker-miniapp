@@ -10,7 +10,9 @@ load_dotenv()
 
 TOKEN = os.getenv("BOT_TOKEN", "")
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.isdir("/data") else ".")
-DB_PATH = os.path.join(DATA_DIR, "bunker.db")
+# Прямой путь к БД (если задан — используется вместо DATA_DIR/bunker.db).
+# Удобно для общей БД с ботом: задай DB_PATH в .env и один раз выполни scripts/migrate_bunker_db.py для этого файла.
+DB_PATH = os.getenv("DB_PATH") or os.path.join(DATA_DIR, "bunker.db")
 
 # Telegram user_id админов (через запятую). Только они видят админ-панель.
 # В .env: ADMIN_USER_IDS=123456789  или  ADMIN_USER_IDS=111,222,333  (без кавычек)
