@@ -370,19 +370,39 @@ def trigger_event(user_id: int = Depends(get_user_id)):
     }
 
 
-# Слоты: символы и веса (суп реже — джекпот; только 3× суп даёт 30 монет)
+# Слоты: символы и веса
 SLOTS_SYMBOLS = ["soup", "water", "medkit", "flashlight"]
-SLOTS_WEIGHTS = [0.32, 0.26, 0.26, 0.16]  # soup 32% → P(3 soup) ≈ 3.3%, джекпот редкий
+# Обычные веса: суп реже → джекпот редкий
+SLOTS_WEIGHTS = [0.32, 0.26, 0.26, 0.16]
+# Первые 5 спинов — «удача новичка»: суп чаще, игрок в плюсе
+SLOTS_BEGINNER_WEIGHTS = [0.48, 0.22, 0.22, 0.08]
+# Спины 5–20 — плавное снижение шансов
 SLOTS_COST = 10
 SLOTS_JACKPOT = 30
-SLOTS_TWO_SOUP = 3
+SLOTS_TWO_SOUP = 15  # 10 обратно + 5 новых
+SLOTS_BEGINNER_SPINS = 5
+SLOTS_TAPER_SPINS = 20
 
 
-def _spin_slots() -> list:
+def _slots_weights(spins_count: int) -> list:
+    """Веса в зависимости от номера спина: первые 5 — удача, потом плавно к обычным."""
+    if spins_count < SLOTS_BEGINNER_SPINS:
+        return SLOTS_BEGINNER_WEIGHTS
+    if spins_count < SLOTS_TAPER_SPINS:
+        t = (spins_count - SLOTS_BEGINNER_SPINS) / (SLOTS_TAPER_SPINS - SLOTS_BEGINNER_SPINS)
+        return [
+            SLOTS_BEGINNER_WEIGHTS[i] * (1 - t) + SLOTS_WEIGHTS[i] * t
+            for i in range(4)
+        ]
+    return SLOTS_WEIGHTS
+
+
+def _spin_slots(spins_count: int = 999) -> list:
     """Три символа; тройка не-суп запрещена — заменяем третий."""
-    s1 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
-    s2 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
-    s3 = random.choices(SLOTS_SYMBOLS, weights=SLOTS_WEIGHTS, k=1)[0]
+    weights = _slots_weights(spins_count)
+    s1 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
+    s2 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
+    s3 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
     if s1 == s2 == s3 and s1 != "soup":
         others = [x for x in SLOTS_SYMBOLS if x != s1]
         s3 = random.choice(others)
@@ -400,22 +420,24 @@ def _slots_payout(symbols: list) -> int:
 
 @router.post("/slots")
 def spin_slots(user_id: int = Depends(get_user_id)):
-    """Слоты: 10 монет за спин. 3× суп = 30 монет, 2× суп = 3 монеты. Тройка других символов не выпадает."""
+    """Слоты: 10 монет за спин. 3× суп = 30, 2× суп = 15. Учёт спинов и статистики; первые 5 спинов — удача новичка."""
     player = db.get_player(user_id)
     if not player:
         raise HTTPException(status_code=400, detail="Игрок не создан")
     coins = player.get("coins", 0)
     if coins < SLOTS_COST:
         raise HTTPException(status_code=400, detail="Недостаточно монет (нужно 10)")
+    spins_count = player.get("slots_spins_count") or 0
     db.change_coins(user_id, -SLOTS_COST)
-    symbols = _spin_slots()
+    symbols = _spin_slots(spins_count)
     payout = _slots_payout(symbols)
     if payout > 0:
         db.change_coins(user_id, payout)
+    db.update_slots_stats(user_id, SLOTS_COST, payout)
     if payout >= SLOTS_JACKPOT:
-        db.add_character_history(user_id, "event", f"Слоты: три супа! +{SLOTS_JACKPOT} монет")
+        db.add_character_history(user_id, "slots_win", f"Слоты: три супа! +{SLOTS_JACKPOT} монет")
     elif payout > 0:
-        db.add_character_history(user_id, "event", f"Слоты: два супа, +{payout} монет")
+        db.add_character_history(user_id, "slots_win", f"Слоты: два супа, +{payout} монет")
     else:
         db.add_character_history(user_id, "event", "Слоты: −10 монет")
     player = db.get_player(user_id)
@@ -429,6 +451,9 @@ def spin_slots(user_id: int = Depends(get_user_id)):
             "thirst": player.get("thirst", 10),
             "inventory": db.get_inventory(user_id),
         },
+        "slots_spins_count": player.get("slots_spins_count", 0),
+        "slots_total_spent": player.get("slots_total_spent", 0),
+        "slots_total_won": player.get("slots_total_won", 0),
     }
 
 

@@ -59,6 +59,8 @@ def admin_get_player(target_user_id: int, _: int = Depends(require_admin)):
         raise HTTPException(status_code=404, detail="Player not found")
     tasks = db.get_tasks_for_user(target_user_id)
     inventory = db.get_inventory(target_user_id)
+    spent = player.get("slots_total_spent") or 0
+    won = player.get("slots_total_won") or 0
     return {
         "user_id": target_user_id,
         "username": player.get("username") or "",
@@ -69,6 +71,10 @@ def admin_get_player(target_user_id: int, _: int = Depends(require_admin)):
         "thirst": player.get("thirst", 10),
         "tasks": tasks,
         "inventory": inventory,
+        "slots_spins_count": player.get("slots_spins_count") or 0,
+        "slots_total_spent": spent,
+        "slots_total_won": won,
+        "slots_net": won - spent,
     }
 
 

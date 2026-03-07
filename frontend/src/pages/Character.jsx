@@ -379,7 +379,7 @@ export default function Character() {
   const inventoryCount = inventory.reduce((s, it) => s + (it.quantity || 0), 0)
 
   return (
-    <>
+    <div className="character-page">
       <header className="character-header">
         <span style={{ fontSize: 18 }}>Персонаж</span>
         <button
@@ -520,19 +520,23 @@ export default function Character() {
               <span className="slots-title">🎰 Слоты</span>
               <button type="button" className="slots-close" onClick={() => !slotsSpinning && setShowSlots(false)} aria-label="Закрыть">✕</button>
             </header>
-            <p className="slots-cost">Один спин — 10 монет. Три супа = 30 монет, два супа = 3 монеты.</p>
-            <div className="slots-reels">
+            <p className="slots-cost">Один спин — 10 монет. Три супа = 30 монет, два супа = 15 монет (вернёшь ставку + 5).</p>
+            <div className={`slots-reels ${slotsResult?.payout > 0 ? 'slots-reels-win' : ''}`}>
               {[0, 1, 2].map((i) => (
-                <div key={i} className={`slots-reel ${slotsSpinning ? 'slots-reel-spin' : ''}`}>
+                <div key={i} className={`slots-reel ${slotsSpinning ? 'slots-reel-spin' : ''} ${slotsResult?.payout > 0 ? 'slots-reel-win' : ''}`}>
                   <span className="slots-reel-emoji">{slotsDisplay[i] ? SLOTS_EMOJI[slotsDisplay[i]] || slotsDisplay[i] : '?'}</span>
                 </div>
               ))}
             </div>
             {slotsResult && (
-              <p className={`slots-result ${slotsResult.payout > 0 ? 'slots-result-win' : ''}`}>
+              <p className={`slots-result ${slotsResult.payout > 0 ? 'slots-result-win slots-result-win-animate' : ''}`}>
                 {slotsResult.payout > 0 ? `Выигрыш: +${slotsResult.payout} монет` : 'Ничего. Попробуй ещё!'}
               </p>
             )}
+            {slotsResult?.payout > 0 && (
+              <p className="slots-victory-text" aria-hidden>Победа!</p>
+            )}
+            <div className="slots-spin-btn-wrap">
             <button
               type="button"
               className="character-btn island slots-spin-btn"
@@ -541,6 +545,7 @@ export default function Character() {
             >
               {slotsSpinning ? '…' : (character?.coins ?? 0) < 10 ? 'Мало монет (10)' : 'Крутить — 10 монет'}
             </button>
+            </div>
           </div>
         </div>
       )}
@@ -679,6 +684,11 @@ export default function Character() {
                 <div className="character-admin-player-detail">
                   <p><strong>{adminPlayer.username || adminPlayer.profile_name || '—'}</strong> (id: {adminPlayer.user_id})</p>
                   <p>Монеты: {adminPlayer.coins} · HP: {adminPlayer.health}/10 · Голод: {adminPlayer.hunger}/10 · Жажда: {adminPlayer.thirst}/10</p>
+                  {(adminPlayer.slots_spins_count != null && adminPlayer.slots_spins_count > 0) && (
+                    <p className="character-admin-slots-stats">
+                      Слоты: {adminPlayer.slots_spins_count} спинов, −{adminPlayer.slots_total_spent ?? 0} потрачено, +{adminPlayer.slots_total_won ?? 0} выиграно, итого {adminPlayer.slots_net != null ? (adminPlayer.slots_net >= 0 ? '+' : '') + adminPlayer.slots_net : '—'}
+                    </p>
+                  )}
                   <div className="character-admin-edit-row">
                     <label>Монеты <input type="number" min="0" value={adminPlayerEdit.coins} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, coins: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
                     <label>HP <input type="number" min="0" max="10" value={adminPlayerEdit.health} onChange={(e) => setAdminPlayerEdit((x) => ({ ...x, health: e.target.value }))} className="character-admin-input character-admin-input-num" /></label>
@@ -704,6 +714,6 @@ export default function Character() {
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }

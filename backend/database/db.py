@@ -63,6 +63,12 @@ class Database:
             cursor.execute('ALTER TABLE players ADD COLUMN profile_name TEXT')
         if 'last_daily_tasks_bonus_date' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN last_daily_tasks_bonus_date TEXT')
+        if 'slots_spins_count' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN slots_spins_count INTEGER DEFAULT 0')
+        if 'slots_total_spent' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN slots_total_spent INTEGER DEFAULT 0')
+        if 'slots_total_won' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN slots_total_won INTEGER DEFAULT 0')
         cursor.execute('PRAGMA table_info(tasks)')
         task_cols = [row[1] for row in cursor.fetchall()]
         if 'order_index' not in task_cols:
@@ -347,6 +353,21 @@ class Database:
             {"id": r[0], "kind": r[1], "message": r[2], "created_at": r[3]}
             for r in rows
         ]
+
+    def update_slots_stats(self, user_id: int, spent: int, won: int) -> None:
+        """Учесть один спин: +1 к количеству, прибавить spent к total_spent, won к total_won."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''UPDATE players SET
+               slots_spins_count = COALESCE(slots_spins_count, 0) + 1,
+               slots_total_spent = COALESCE(slots_total_spent, 0) + ?,
+               slots_total_won = COALESCE(slots_total_won, 0) + ?
+               WHERE user_id = ?''',
+            (spent, won, user_id),
+        )
+        conn.commit()
+        conn.close()
 
     def get_tasks_for_user(self, user_id: int) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
