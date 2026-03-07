@@ -520,7 +520,7 @@ export default function Character() {
               <span className="slots-title">🎰 Слоты</span>
               <button type="button" className="slots-close" onClick={() => !slotsSpinning && setShowSlots(false)} aria-label="Закрыть">✕</button>
             </header>
-            <p className="slots-cost">Один спин — 10 монет. Три супа = 30 монет, два супа = 15 монет (вернёшь ставку + 5).</p>
+            <p className="slots-cost">Один спин — 10 монет. Три супа = 30 монет, два супа = 15 монет.</p>
             <div className={`slots-reels ${slotsResult?.payout > 0 ? 'slots-reels-win' : ''}`}>
               {[0, 1, 2].map((i) => (
                 <div key={i} className={`slots-reel ${slotsSpinning ? 'slots-reel-spin' : ''} ${slotsResult?.payout > 0 ? 'slots-reel-win' : ''}`}>
