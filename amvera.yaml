@@ -1,0 +1,17 @@
+# Конфигурация деплоя на Amvera: бэкенд API + бот-лаунчер в одном приложении.
+# Сборка: из корня репозитория, зависимости из requirements-amvera.txt.
+# Запуск: run_all.py поднимает uvicorn на порту 80 и бота в одном процессе.
+meta:
+  environment: python
+  toolchain:
+    name: pip
+    version: "3.11"
+
+build:
+  requirementsPath: requirements-amvera.txt
+  useCache: true
+
+run:
+  scriptName: run_all.py
+  containerPort: 80
+  persistenceMount: /data
