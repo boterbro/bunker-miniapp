@@ -6,6 +6,7 @@ import {
   triggerEvent,
   useItem,
   getCharacterHistory,
+  getAchievements,
   regenHp,
   getAdminStatus,
   updateProfile,
@@ -91,6 +92,9 @@ export default function Character() {
   const [showHistory, setShowHistory] = useState(false)
   const [historyItems, setHistoryItems] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
+  const [showAchievements, setShowAchievements] = useState(false)
+  const [achievementsList, setAchievementsList] = useState([])
+  const [achievementsLoading, setAchievementsLoading] = useState(false)
   const [historyShowLoadingLabel, setHistoryShowLoadingLabel] = useState(false)
   const [eventCooldownSec, setEventCooldownSec] = useState(0)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -116,6 +120,14 @@ export default function Character() {
   useEffect(() => {
     checkAdmin()
   }, [])
+  useEffect(() => {
+    if (!showAchievements) return
+    setAchievementsLoading(true)
+    getAchievements()
+      .then((r) => setAchievementsList(r.achievements || []))
+      .catch(() => setAchievementsList([]))
+      .finally(() => setAchievementsLoading(false))
+  }, [showAchievements])
 
   async function checkAdmin() {
     try {
@@ -396,18 +408,30 @@ export default function Character() {
     <div className="character-page">
       <header className="character-header">
         <span style={{ fontSize: 18 }}>Персонаж</span>
-        <button
-          type="button"
-          className="character-header-history-btn"
-          onClick={() => setShowHistory(true)}
-          aria-label="История"
-        >
-          <svg className="character-history-icon" viewBox="0 0 24 24" aria-hidden>
-            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
-            <path d="M12 6v6l4 2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="4 3" />
-          </svg>
-        </button>
+        <div className="character-header-buttons">
+          <button
+            type="button"
+            className="character-header-history-btn"
+            onClick={() => setShowAchievements(true)}
+            aria-label="Достижения"
+          >
+            <svg className="character-achievements-icon" viewBox="0 0 24 24" aria-hidden>
+              <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.5L5.7 21l2.3-7-6-4.6h7.6L12 2z" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="character-header-history-btn"
+            onClick={() => setShowHistory(true)}
+            aria-label="История"
+          >
+            <svg className="character-history-icon" viewBox="0 0 24 24" aria-hidden>
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
+              <path d="M12 6v6l4 2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="4 3" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       {dataFromCache && (
@@ -560,6 +584,37 @@ export default function Character() {
               {slotsSpinning ? '…' : (character?.coins ?? 0) < 10 ? 'Мало монет (10)' : 'Крутить — 10 монет'}
             </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {showAchievements && (
+        <div className="character-history-fullscreen character-achievements-fullscreen">
+          <header className="character-history-header">
+            <span className="character-history-title">Достижения</span>
+            <button type="button" className="character-history-close" onClick={() => setShowAchievements(false)} aria-label="Закрыть">✕</button>
+          </header>
+          <div className="character-achievements-scroll">
+            {achievementsLoading ? (
+              <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
+            ) : achievementsList.length === 0 ? (
+              <p className="text-muted" style={{ padding: 16 }}>Пока нет достижений</p>
+            ) : (
+              <ul className="character-achievements-list">
+                {achievementsList.map((a) => (
+                  <li key={a.id} className="character-achievement-item">
+                    <div className="character-achievement-name">{a.name}</div>
+                    <div className="character-achievement-desc">{a.description}</div>
+                    <div className="character-achievement-progress-wrap">
+                      <div className="character-achievement-progress-bar" role="progressbar" aria-valuenow={a.current} aria-valuemin={0} aria-valuemax={a.target}>
+                        <div className="character-achievement-progress-fill" style={{ width: `${Math.min(100, (a.current / a.target) * 100)}%` }} />
+                      </div>
+                      <span className="character-achievement-counter">{a.current}/{a.target}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}

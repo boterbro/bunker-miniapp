@@ -301,6 +301,10 @@ export function getCharacterHistory() {
   return api('/api/character/history')
 }
 
+export function getAchievements() {
+  return api('/api/character/achievements')
+}
+
 export async function spinSlots() {
   const data = await api('/api/character/slots', { method: 'POST' })
   try {

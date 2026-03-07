@@ -69,6 +69,8 @@ class Database:
             cursor.execute('ALTER TABLE players ADD COLUMN slots_total_spent INTEGER DEFAULT 0')
         if 'slots_total_won' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN slots_total_won INTEGER DEFAULT 0')
+        if 'events_avoided' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN events_avoided INTEGER DEFAULT 0')
         cursor.execute('PRAGMA table_info(tasks)')
         task_cols = [row[1] for row in cursor.fetchall()]
         if 'order_index' not in task_cols:
@@ -354,6 +356,30 @@ class Database:
             for r in rows
         ]
 
+    def get_tasks_completed_count(self, user_id: int) -> int:
+        """Число задач, когда-либо отмеченных выполненными (completed_at IS NOT NULL)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) FROM tasks WHERE user_id = ? AND completed_at IS NOT NULL",
+            (user_id,),
+        )
+        n = cursor.fetchone()[0] or 0
+        conn.close()
+        return n
+
+    def get_slots_jackpot_count(self, user_id: int) -> int:
+        """Число выигрышей «три супа» в слотах (по истории)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT COUNT(*) FROM character_history WHERE user_id = ? AND kind = 'slots_win' AND message LIKE '%три супа%'",
+            (user_id,),
+        )
+        n = cursor.fetchone()[0] or 0
+        conn.close()
+        return n
+
     def update_slots_stats(self, user_id: int, spent: int, won: int) -> None:
         """Учесть один спин: +1 к количеству, прибавить spent к total_spent, won к total_won."""
         conn = sqlite3.connect(self.db_path)
@@ -386,6 +412,17 @@ class Database:
         conn.close()
         return ok
 
+    def increment_events_avoided(self, user_id: int) -> None:
+        """Увеличить счётчик успешно избежанных событий (с предметом)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            "UPDATE players SET events_avoided = COALESCE(events_avoided, 0) + 1 WHERE user_id = ?",
+            (user_id,),
+        )
+        conn.commit()
+        conn.close()
+
     def get_tasks_for_user(self, user_id: int) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
@@ -395,17 +432,32 @@ class Database:
             (user_id,),
         )
         rows = cursor.fetchall()
+        task_ids = [r[0] for r in rows]
+        subtask_counts: Dict[int, tuple] = {}
+        if task_ids:
+            placeholders = ",".join("?" * len(task_ids))
+            cursor.execute(
+                f'''SELECT task_id, COUNT(*), SUM(completed) FROM subtasks
+                   WHERE task_id IN ({placeholders}) GROUP BY task_id''',
+                task_ids,
+            )
+            for r in cursor.fetchall():
+                subtask_counts[r[0]] = (r[1], r[2] or 0)
         conn.close()
         result = []
         for row in rows:
+            tid = row[0]
+            total, completed = subtask_counts.get(tid, (0, 0))
             result.append({
-                "id": row[0],
+                "id": tid,
                 "title": row[1],
                 "category": row[2] or "",
                 "deadline": row[3],
                 "status": row[4],
                 "order_index": row[5] if len(row) > 5 else 0,
                 "is_important": bool((row[6] if len(row) > 6 else 0)),
+                "subtasks_total": total,
+                "subtasks_completed": min(completed, total),
             })
         return result
 

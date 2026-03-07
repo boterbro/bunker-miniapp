@@ -355,6 +355,8 @@ def trigger_event(user_id: int = Depends(get_user_id)):
         msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
     db.add_character_history(user_id, "event", msg)
     db.set_last_manual_event_ts(user_id)
+    if result == "prevented":
+        db.increment_events_avoided(user_id)
     cons = event.get("consequences", {}) if not died else {}
     return {
         "event": {
@@ -473,6 +475,67 @@ def get_history(user_id: int = Depends(get_user_id)):
     """История событий и покупок (чатыми сообщениями, старые сверху)."""
     items = db.get_character_history(user_id)
     return {"items": items}
+
+
+# Достижения: id, короткое название, описание, цель, тип (ключ для current)
+ACHIEVEMENTS_CONFIG = [
+    {"id": "first_steps", "name": "Первые шаги", "description": "Выполнить 10 задач", "target": 10, "type": "tasks_completed"},
+    {"id": "worker", "name": "Трудяга", "description": "Выполнить 50 задач", "target": 50, "type": "tasks_completed"},
+    {"id": "deadline_master", "name": "Мастер дедлайнов", "description": "Выполнить 100 задач", "target": 100, "type": "tasks_completed"},
+    {"id": "survivor", "name": "Снайпер", "description": "Пережить 5 событий с предметом", "target": 5, "type": "events_avoided"},
+    {"id": "jackpot", "name": "Джекпот", "description": "Выиграть три супа в слотах", "target": 1, "type": "slots_jackpot"},
+    {"id": "lucky", "name": "Везёт", "description": "Три раза выиграть джекпот в слотах", "target": 3, "type": "slots_jackpot"},
+    {"id": "rhythm", "name": "В ритме", "description": "3 дня подряд закрыть хотя бы 1 задачу", "target": 3, "type": "streak_days"},
+]
+
+
+def _current_streak_days(user_id: int) -> int:
+    """Текущая серия дней подряд с хотя бы одной выполненной задачей (от сегодня в прошлое)."""
+    today = date.today()
+    date_to = today.isoformat()
+    date_from = (today - timedelta(days=14)).isoformat()
+    counts = db.get_completion_counts_by_dates(user_id, date_from, date_to)
+    streak = 0
+    d = today
+    for _ in range(14):
+        key = d.isoformat()
+        if (counts.get(key) or 0) >= 1:
+            streak += 1
+        else:
+            break
+        d -= timedelta(days=1)
+    return streak
+
+
+@router.get("/achievements")
+def get_achievements(user_id: int = Depends(get_user_id)):
+    """Список достижений с прогрессом: current, target, progress (0..1)."""
+    player = db.get_player(user_id)
+    tasks_completed = db.get_tasks_completed_count(user_id)
+    events_avoided = (player or {}).get("events_avoided") or 0
+    slots_jackpot = db.get_slots_jackpot_count(user_id)
+    streak_days = _current_streak_days(user_id)
+    by_type = {
+        "tasks_completed": tasks_completed,
+        "events_avoided": events_avoided,
+        "slots_jackpot": slots_jackpot,
+        "streak_days": streak_days,
+    }
+    result = []
+    for a in ACHIEVEMENTS_CONFIG:
+        t = a["type"]
+        target = a["target"]
+        current = min(by_type.get(t, 0), target)
+        progress = current / target if target else 1.0
+        result.append({
+            "id": a["id"],
+            "name": a["name"],
+            "description": a["description"],
+            "target": target,
+            "current": current,
+            "progress": round(progress, 2),
+        })
+    return {"achievements": result}
 
 
 @router.get("/events/list")

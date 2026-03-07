@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, NavLink } from 'react-router-dom'
 import { initTelegram } from './lib/telegram'
 import { IconTasks, IconCharacter, IconAnalytics } from './components/NavIcons'
@@ -9,10 +9,45 @@ import Character from './pages/Character'
 import Overdue from './pages/Overdue'
 import RoomEditor from './pages/RoomEditor'
 
+const ONBOARDING_KEY = 'bunker_onboarding_seen'
+const ONBOARDING_SLIDES = [
+  { text: 'Персонаж выживает, когда ты выполняешь свои задачи. Монеты за дела — в магазин и на нужды бункера.' },
+  { text: 'Ты играешь для себя. Можно добавить фейковые задачи и накрутить монеты — но так теряется смысл.' },
+  { text: 'Реальные дела — реальный прогресс. Удачи в бункере.' },
+]
+
 export default function App() {
+  const [onboardingSeen, setOnboardingSeen] = useState(null)
+  const [onboardingSlide, setOnboardingSlide] = useState(0)
+
   useEffect(() => {
     initTelegram()
   }, [])
+  useEffect(() => {
+    try {
+      const seen = typeof localStorage !== 'undefined' && localStorage.getItem(ONBOARDING_KEY) === '1'
+      setOnboardingSeen(seen)
+    } catch {
+      setOnboardingSeen(true)
+    }
+  }, [])
+
+  function closeOnboarding() {
+    try {
+      localStorage.setItem(ONBOARDING_KEY, '1')
+    } catch {}
+    setOnboardingSeen(true)
+  }
+
+  function nextOnboarding() {
+    if (onboardingSlide >= ONBOARDING_SLIDES.length - 1) {
+      closeOnboarding()
+    } else {
+      setOnboardingSlide((s) => s + 1)
+    }
+  }
+
+  const showOnboarding = onboardingSeen === false
 
   return (
     <BrowserRouter>
@@ -42,6 +77,22 @@ export default function App() {
           </NavLink>
         </nav>
       </div>
+
+      {showOnboarding && (
+        <div className="onboarding-overlay" role="dialog" aria-label="Вводный экран">
+          <div className="onboarding-card">
+            <p className="onboarding-text">{ONBOARDING_SLIDES[onboardingSlide].text}</p>
+            <div className="onboarding-actions">
+              <button type="button" className="onboarding-skip" onClick={closeOnboarding}>
+                Пропустить
+              </button>
+              <button type="button" className="onboarding-next" onClick={nextOnboarding}>
+                {onboardingSlide >= ONBOARDING_SLIDES.length - 1 ? 'Понятно' : 'Далее'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </BrowserRouter>
   )
 }

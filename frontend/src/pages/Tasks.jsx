@@ -728,7 +728,12 @@ export default function Tasks() {
                 </button>
                 <div className="task-content">
                   <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
-                  <span className="task-deadline">{formatDeadline(t.deadline)}</span>
+                  <span className="task-deadline">
+                    {formatDeadline(t.deadline)}
+                    {(t.subtasks_total ?? 0) > 0 && (
+                      <span className="task-subtask-count" title="Подзадачи"> ({t.subtasks_completed ?? 0}/{t.subtasks_total})</span>
+                    )}
+                  </span>
                 </div>
                 <button
                   type="button"

@@ -466,6 +466,10 @@ input, select {
   color: var(--text-muted);
   margin-top: 4px;
   display: block;
+}
+.task-subtask-count {
+  margin-left: 4px;
+  color: var(--text-dim);
   flex-shrink: 0;
 }
 .task-category {
@@ -1133,6 +1137,11 @@ input, select {
   color: var(--text);
   font-weight: 600;
 }
+.character-header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
 .character-header-history-btn {
   display: flex;
   align-items: center;
@@ -1149,6 +1158,11 @@ input, select {
 .character-header-history-btn:hover { color: var(--text); }
 .character-header-history-btn:focus { outline: none; }
 .character-history-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+.character-achievements-icon {
   width: 24px;
   height: 24px;
   display: block;
@@ -1189,6 +1203,61 @@ input, select {
   overflow-y: auto;
   padding: 12px 14px 24px;
   -webkit-overflow-scrolling: touch;
+}
+.character-achievements-fullscreen .character-achievements-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 24px;
+  -webkit-overflow-scrolling: touch;
+}
+.character-achievements-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.character-achievement-item {
+  padding: 14px 16px;
+  background: var(--island);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.character-achievement-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+.character-achievement-desc {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.character-achievement-progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.character-achievement-progress-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--progress);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.character-achievement-progress-fill {
+  height: 100%;
+  background: var(--progress-fill);
+  border-radius: 4px;
+  transition: width 0.2s ease;
+}
+.character-achievement-counter {
+  font-size: 13px;
+  color: var(--text-muted);
+  min-width: 2.5em;
+  text-align: right;
 }
 .character-history-messages {
   display: flex;
@@ -1844,3 +1913,56 @@ input, select {
   background: var(--bg-elevated);
   font-size: 11px;
 }
+
+/* ---------- Онбординг (первый заход) ---------- */
+.onboarding-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: rgba(0, 0, 0, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.onboarding-card {
+  background: var(--island);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 20px;
+  max-width: 320px;
+  width: 100%;
+}
+.onboarding-text {
+  margin: 0 0 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.onboarding-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.onboarding-skip {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  cursor: pointer;
+}
+.onboarding-skip:hover { color: var(--text); }
+.onboarding-next {
+  background: var(--progress-fill);
+  border: 1px solid var(--progress-fill);
+  color: var(--bg);
+  padding: 10px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.onboarding-next:hover { opacity: 0.9; }
