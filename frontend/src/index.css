@@ -920,8 +920,11 @@ input, select {
   flex-wrap: wrap;
 }
 .add-task-recurring-island {
-  padding: 10px 14px;
   margin-top: 4px;
+}
+.add-task-recurring-island-expanded {
+  padding: 16px 18px;
+  max-width: 100%;
 }
 .add-task-recurring-mode-btns {
   display: flex;
@@ -1378,7 +1381,17 @@ input, select {
 .character-header-buttons {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+}
+.character-header-days-island {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  padding: 6px 10px;
+  margin: 0;
+  min-width: 3.5em;
+  text-align: center;
+  line-height: 1.2;
 }
 .character-header-history-btn {
   display: flex;
@@ -1691,6 +1704,32 @@ input, select {
   color: var(--text);
   padding: 10px 16px;
   font-size: 14px;
+}
+
+/* Окно кулдауна кнопки «Событие» */
+.character-cooldown-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.character-cooldown-modal {
+  width: 100%;
+  max-width: 320px;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.character-cooldown-modal .character-event-title { margin-top: 0; }
+.character-cooldown-note {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+  line-height: 1.4;
 }
 
 /* Слоты (рулетка) — полноэкранный оверлей */

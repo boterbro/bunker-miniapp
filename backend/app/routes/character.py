@@ -10,6 +10,7 @@ from database.db import db
 from mechanics.economy import calculate_food_price
 from mechanics.events import (
     EVENTS_CONFIG,
+    get_rarest_death_event_ids,
     select_event,
     apply_event_to_player,
 )
@@ -81,7 +82,8 @@ ITEM_ID_TO_DB_NAME = {
 
 
 def _try_apply_night_phase(user_id: int) -> None:
-    """Раз в сутки после 3:00 по времени пользователя: −2 голод, −2 жажда, затем одно автособытие."""
+    """Раз в сутки после 3:00 по времени пользователя: −2 голод, −2 жажда, затем одно автособытие.
+    Если не хватает еды или воды для списания — −3 HP; если не хватает и того и другого — −6 HP."""
     player = db.get_player(user_id)
     if not player:
         return
@@ -90,13 +92,26 @@ def _try_apply_night_phase(user_id: int) -> None:
     last_auto = player.get("last_auto_event_date") or ""
     if last_auto == today:
         return
-    db.change_hunger(user_id, -2)
-    db.change_thirst(user_id, -2)
-    db.add_character_history(user_id, "night_event", f"Ночной сброс (-2 голод, -2 жажда)")
+    hunger = player.get("hunger", 10)
+    thirst = player.get("thirst", 10)
+    hunger_short = hunger < 2
+    thirst_short = thirst < 2
+    db.change_hunger(user_id, -min(2, hunger))
+    db.change_thirst(user_id, -min(2, thirst))
+    hp_penalty = 6 if (hunger_short and thirst_short) else (3 if (hunger_short or thirst_short) else 0)
+    if hp_penalty > 0:
+        db.change_health(user_id, -hp_penalty)
+        db.add_character_history(
+            user_id, "night_event",
+            f"Ночной сброс (-2 голод, -2 жажда). Не хватило запасов: −{hp_penalty} HP.",
+        )
+    else:
+        db.add_character_history(user_id, "night_event", f"Ночной сброс (-2 голод, -2 жажда)")
     event = select_event(user_id)
     result = apply_event_to_player(user_id, event)
     player = db.get_player(user_id)
     if player.get("health", 10) <= 0:
+        db.record_death(user_id, event.get("id", 0), get_rarest_death_event_ids())
         db.resurrect_player(user_id)
     else:
         cons = event.get("consequences", {})
@@ -153,6 +168,16 @@ def get_character(
                 event_cooldown_remaining_sec = int((next_at - now).total_seconds())
         except Exception:
             pass
+    days_alive = 0
+    life_started = player.get("life_started_at")
+    if life_started:
+        try:
+            from datetime import datetime as _dt
+            start_date = _dt.strptime(life_started[:10], "%Y-%m-%d").date()
+            today_date = _dt.strptime(today[:10], "%Y-%m-%d").date()
+            days_alive = max(0, (today_date - start_date).days)
+        except Exception:
+            pass
     return {
         "coins": player.get("coins", 0),
         "health": player.get("health", 10),
@@ -162,6 +187,7 @@ def get_character(
         "can_regen": can_regen,
         "event_cooldown_remaining_sec": event_cooldown_remaining_sec,
         "timezone": tz_str,
+        "days_alive": days_alive,
     }
 
 
@@ -326,6 +352,7 @@ def trigger_event(user_id: int = Depends(get_user_id)):
     health = player.get("health", 10)
     died = health <= 0
     if died:
+        db.record_death(user_id, event.get("id", 0), get_rarest_death_event_ids())
         db.resurrect_player(user_id)
     # Текст ответа
     if result == "prevented":
@@ -374,11 +401,11 @@ def trigger_event(user_id: int = Depends(get_user_id)):
 
 # Слоты: символы и веса
 SLOTS_SYMBOLS = ["soup", "water", "medkit", "flashlight"]
-# Обычные веса: победы частые (~44% спинов), но матожидание < 10 — игрок потихоньку в минусе
-SLOTS_WEIGHTS = [0.46, 0.22, 0.22, 0.10]
-# Первые 10 спинов — «удача новичка»: суп чаще, за 10 круток игрок в плюсе на ~15–25 монет
-SLOTS_BEGINNER_WEIGHTS = [0.58, 0.16, 0.16, 0.10]
-# Спины 10–30 — плавный переход к обычным весам
+# Базовые веса: выигрыш реже (~22–25% спинов), матожидание < 10 — в долгую игрок незаметно в минусе
+SLOTS_WEIGHTS = [0.30, 0.26, 0.26, 0.18]
+# Первые 10 спинов — «удача новичка»: суп чуть чаще, но без явной закономерности
+SLOTS_BEGINNER_WEIGHTS = [0.36, 0.24, 0.24, 0.16]
+# Спины 10–30 — плавный переход к базовым весам
 SLOTS_COST = 10
 SLOTS_JACKPOT = 30
 SLOTS_TWO_SOUP = 15
@@ -387,15 +414,15 @@ SLOTS_TAPER_SPINS = 30
 
 
 def _slots_weights(spins_count: int, net_profit: int = 0) -> list:
-    """Веса: если игрок в плюсе (net_profit > 0), снижаем шансы супа, чтобы незаметно уводить в минус."""
+    """Веса: при плюсе снижаем шанс супа, чтобы на перспективу незаметно уводить в минус."""
     if net_profit > 0:
         if net_profit >= 80:
-            return [0.22, 0.28, 0.28, 0.22]
+            return [0.12, 0.32, 0.32, 0.24]
         if net_profit >= 50:
-            return [0.26, 0.26, 0.26, 0.22]
+            return [0.16, 0.30, 0.30, 0.24]
         if net_profit >= 25:
-            return [0.30, 0.26, 0.26, 0.18]
-        return [0.34, 0.26, 0.26, 0.14]
+            return [0.20, 0.28, 0.28, 0.24]
+        return [0.24, 0.28, 0.28, 0.20]
     if spins_count < SLOTS_BEGINNER_SPINS:
         return SLOTS_BEGINNER_WEIGHTS
     if spins_count < SLOTS_TAPER_SPINS:
@@ -408,14 +435,11 @@ def _slots_weights(spins_count: int, net_profit: int = 0) -> list:
 
 
 def _spin_slots(spins_count: int = 999, net_profit: int = 0) -> list:
-    """Три символа; тройка не-суп запрещена — заменяем третий."""
+    """Три независимых случайных символа по текущим весам — без подправок, чистая случайность."""
     weights = _slots_weights(spins_count, net_profit)
     s1 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
     s2 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
     s3 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
-    if s1 == s2 == s3 and s1 != "soup":
-        others = [x for x in SLOTS_SYMBOLS if x != s1]
-        s3 = random.choice(others)
     return [s1, s2, s3]
 
 
@@ -486,6 +510,11 @@ ACHIEVEMENTS_CONFIG = [
     {"id": "jackpot", "name": "Джекпот", "description": "Выиграть три супа в слотах", "target": 1, "type": "slots_jackpot"},
     {"id": "lucky", "name": "Везёт", "description": "Три раза выиграть джекпот в слотах", "target": 3, "type": "slots_jackpot"},
     {"id": "rhythm", "name": "В ритме", "description": "3 дня подряд закрыть хотя бы 1 задачу", "target": 3, "type": "streak_days"},
+    {"id": "days_3", "name": "Третий день", "description": "Прожить 3 дня", "target": 3, "type": "days_alive"},
+    {"id": "days_7", "name": "Неделя в бункере", "description": "Прожить 7 дней", "target": 7, "type": "days_alive"},
+    {"id": "days_30", "name": "Месяц", "description": "Прожить 30 дней", "target": 30, "type": "days_alive"},
+    {"id": "three_deaths", "name": "Трижды воскрес", "description": "Умереть 3 раза", "target": 3, "type": "total_deaths"},
+    {"id": "lucky_death", "name": "Везунчик", "description": "Умереть 3 раза от самого редкого события", "target": 3, "type": "deaths_from_rarest_event"},
 ]
 
 
@@ -515,11 +544,27 @@ def get_achievements(user_id: int = Depends(get_user_id)):
     events_avoided = (player or {}).get("events_avoided") or 0
     slots_jackpot = db.get_slots_jackpot_count(user_id)
     streak_days = _current_streak_days(user_id)
+    tz_str = (player or {}).get("timezone") or "Europe/Moscow"
+    today = get_user_date_after_0300(tz_str)
+    days_alive = 0
+    life_started = (player or {}).get("life_started_at")
+    if life_started:
+        try:
+            start_date = date.fromisoformat(life_started[:10])
+            today_date = date.fromisoformat(today[:10])
+            days_alive = max(0, (today_date - start_date).days)
+        except Exception:
+            pass
+    total_deaths = (player or {}).get("total_deaths") or 0
+    deaths_from_rarest = (player or {}).get("deaths_from_rarest_event") or 0
     by_type = {
         "tasks_completed": tasks_completed,
         "events_avoided": events_avoided,
         "slots_jackpot": slots_jackpot,
         "streak_days": streak_days,
+        "days_alive": days_alive,
+        "total_deaths": total_deaths,
+        "deaths_from_rarest_event": deaths_from_rarest,
     }
     result = []
     for a in ACHIEVEMENTS_CONFIG:

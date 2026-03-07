@@ -98,6 +98,7 @@ export default function Character() {
   const [achievementsLoading, setAchievementsLoading] = useState(false)
   const [historyShowLoadingLabel, setHistoryShowLoadingLabel] = useState(false)
   const [eventCooldownSec, setEventCooldownSec] = useState(0)
+  const [showEventCooldownModal, setShowEventCooldownModal] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [showAdmin, setShowAdmin] = useState(false)
   const [adminChances, setAdminChances] = useState([])
@@ -122,6 +123,11 @@ export default function Character() {
   }, [])
   useEffect(() => {
     checkAdmin()
+  }, [])
+  useEffect(() => {
+    getAchievements()
+      .then((r) => setAchievementsList(r.achievements || []))
+      .catch(() => setAchievementsList([]))
   }, [])
   useEffect(() => {
     if (!showAchievements) return
@@ -244,6 +250,10 @@ export default function Character() {
   }
 
   async function handleEvent() {
+    if (eventCooldownSec > 0) {
+      setShowEventCooldownModal(true)
+      return
+    }
     setEventLoading(true)
     setEventResult(null)
     try {
@@ -422,6 +432,9 @@ export default function Character() {
               <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.5L5.7 21l2.3-7-6-4.6h7.6L12 2z" fill="currentColor" />
             </svg>
           </button>
+          <span className="character-header-days-island card island" title="Дней жив персонаж">
+            {loading ? '—' : (character?.days_alive ?? 0)} дн.
+          </span>
           <button
             type="button"
             className="character-header-history-btn"
@@ -524,11 +537,9 @@ export default function Character() {
           type="button"
           className="character-btn island"
           onClick={handleEvent}
-          disabled={eventLoading || eventCooldownSec > 0}
+          disabled={eventLoading}
         >
-          {eventLoading ? '…' : eventCooldownSec > 0
-            ? `🎲 Событие (через ${formatCooldown(eventCooldownSec)})`
-            : '🎲 Событие'}
+          {eventLoading ? '…' : '🎲 Событие'}
         </button>
         {isAdmin && (
           <button type="button" className="character-btn island character-admin-btn" onClick={() => setShowAdmin(true)}>
@@ -537,6 +548,21 @@ export default function Character() {
         )}
       </div>
       </div>
+
+      {showEventCooldownModal && (
+        <div className="character-cooldown-overlay" onClick={() => setShowEventCooldownModal(false)}>
+          <div className="card island character-cooldown-modal" onClick={(e) => e.stopPropagation()}>
+            <h4 className="character-event-title">Событие пока недоступно</h4>
+            <p className="character-event-text">
+              Следующее событие по кнопке будет доступно через <strong>{formatCooldown(eventCooldownSec)}</strong>.
+            </p>
+            <p className="character-cooldown-note">
+              Автоматическое ночное событие происходит отдельно и не сбрасывает этот таймер.
+            </p>
+            <button type="button" className="character-btn character-btn-secondary" onClick={() => setShowEventCooldownModal(false)}>Закрыть</button>
+          </div>
+        </div>
+      )}
 
       {eventResult && (
         <div className={`card island character-event-result ${eventResult.died ? 'character-event-died' : ''}`}>
@@ -598,7 +624,7 @@ export default function Character() {
             <button type="button" className="character-history-close" onClick={() => setShowAchievements(false)} aria-label="Закрыть">✕</button>
           </header>
           <div className="character-achievements-scroll">
-            {achievementsLoading ? (
+            {achievementsLoading && achievementsList.length === 0 ? (
               <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
             ) : achievementsList.length === 0 ? (
               <p className="text-muted" style={{ padding: 16 }}>Пока нет достижений</p>

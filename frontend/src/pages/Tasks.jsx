@@ -138,12 +138,7 @@ export default function Tasks() {
   const [newCategory, setNewCategory] = useState('')
   const [newSubtasks, setNewSubtasks] = useState([''])
   const [addError, setAddError] = useState('')
-  const [reminderEnabled, setReminderEnabled] = useState(false)
-  const [reminderHour, setReminderHour] = useState(9)
-  const [reminderMinute, setReminderMinute] = useState(0)
-  const [showReminderTimePicker, setShowReminderTimePicker] = useState(false)
   const [recurringEnabled, setRecurringEnabled] = useState(false)
-  const [showRecurringPicker, setShowRecurringPicker] = useState(false)
   const [recurringMode, setRecurringMode] = useState('single')
   const [recurringWeekday, setRecurringWeekday] = useState(null)
   const [recurringWeekdays, setRecurringWeekdays] = useState([])
@@ -360,27 +355,17 @@ export default function Tasks() {
     const deadlines = recurringDates.length > 0 ? recurringDates : [newTaskDate || selectedDate || todayKey()]
     try {
       for (const deadline of deadlines) {
-        let remind_at = null
-        if (reminderEnabled) {
-          const [y, m, d] = deadline.split('-').map(Number)
-          const dt = new Date(y, m - 1, d, reminderHour, reminderMinute, 0)
-          remind_at = dt.toISOString().slice(0, 19)
-        }
         await createTask({
           title: newTitle.trim(),
           category: newCategory.trim(),
           deadline,
           subtasks,
-          remind_at,
         })
       }
       setShowAddModal(false)
       setNewTitle('')
       setNewCategory('')
       setNewSubtasks([''])
-      setReminderEnabled(false)
-      setReminderHour(9)
-      setReminderMinute(0)
       setRecurringEnabled(false)
       setRecurringDates([])
       setRecurringWeekday(null)
@@ -816,11 +801,6 @@ export default function Tasks() {
                   </span>
                 </div>
                 <div className="task-item-right">
-                  {t.remind_at && (
-                    <span className="task-remind-icon" title="Напоминание установлено" aria-hidden>
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
-                    </span>
-                  )}
                   <button
                     type="button"
                     className="task-delete-btn"
@@ -846,9 +826,6 @@ export default function Tasks() {
           setNewTitle('');
           setNewCategory('');
           setNewSubtasks(['']);
-          setReminderEnabled(false);
-          setReminderHour(9);
-          setReminderMinute(0);
           setRecurringEnabled(false);
           setRecurringDates([]);
           setRecurringWeekday(null);
@@ -878,7 +855,7 @@ export default function Tasks() {
       {showAddModal && (
         <div className="add-task-fullscreen">
           <header className="add-task-fullscreen-header">
-            <button type="button" className="add-task-back" onClick={() => { setShowAddModal(false); setShowRecurringPicker(false); }} aria-label="Назад">‹</button>
+            <button type="button" className="add-task-back" onClick={() => setShowAddModal(false)} aria-label="Назад">‹</button>
             <h1 className="add-task-fullscreen-title">Добавить задачу</h1>
           </header>
           <form onSubmit={handleAddTask} className="add-task-fullscreen-form">
@@ -995,26 +972,6 @@ export default function Tasks() {
                 </div>
               )
             })()}
-            <div className="add-task-row add-task-reminder-row">
-              <span className="add-task-row-label">Уведомление</span>
-              <label className="add-task-reminder-toggle">
-                <input
-                  type="checkbox"
-                  checked={reminderEnabled}
-                  onChange={(e) => setReminderEnabled(e.target.checked)}
-                />
-                <span className="add-task-reminder-slider" />
-              </label>
-              {reminderEnabled && (
-                <button
-                  type="button"
-                  className="add-task-reminder-time-btn"
-                  onClick={() => setShowReminderTimePicker(true)}
-                >
-                  Задать время {String(reminderHour).padStart(2, '0')}:{String(reminderMinute).padStart(2, '0')}
-                </button>
-              )}
-            </div>
             <div className="add-task-row add-task-recurring-row">
               <span className="add-task-row-label">Периодичность</span>
               <label className="add-task-reminder-toggle">
@@ -1026,20 +983,11 @@ export default function Tasks() {
                 <span className="add-task-reminder-slider" />
               </label>
               {recurringEnabled && (
-                <div className="add-task-recurring-island card island">
-                  <button type="button" className="add-task-reminder-time-btn" onClick={() => { setShowRecurringPicker(true); setRecurringMonthOffset(0); setRecurringWeekday(null); setRecurringWeekdays([]); setRecurringManualDates([...recurringDates]); }}>
-                    {recurringDates.length > 0 ? `Добавить на ${recurringDates.length} дн.` : 'Выбрать период'}
-                  </button>
-                </div>
-              )}
-            </div>
-            {showRecurringPicker && (
-              <div className="add-task-reminder-picker-overlay add-task-recurring-overlay" onClick={() => setShowRecurringPicker(false)}>
-                <div className="add-task-recurring-picker card island" onClick={(e) => e.stopPropagation()}>
+                <div className="add-task-recurring-island card island add-task-recurring-island-expanded">
                   <div className="add-task-recurring-mode-btns">
                     <button type="button" className={recurringMode === 'single' ? 'active' : ''} onClick={() => { setRecurringMode('single'); setRecurringWeekdays([]); setRecurringWeekday(null); }}>Раз в неделю</button>
                     <button type="button" className={recurringMode === 'multi' ? 'active' : ''} onClick={() => { setRecurringMode('multi'); setRecurringWeekday(null); setRecurringWeekdays([]); }}>Выбрать день</button>
-                    <button type="button" className={recurringMode === 'calendar' ? 'active' : ''} onClick={() => setRecurringMode('calendar')}>Выбрать в календаре</button>
+                    <button type="button" className={recurringMode === 'calendar' ? 'active' : ''} onClick={() => { setRecurringMode('calendar'); setRecurringManualDates(prev => recurringDates.length ? [...recurringDates] : prev); }}>Выбрать в календаре</button>
                   </div>
                   {recurringMode === 'single' && (
                     <div className="add-task-recurring-weekdays">
@@ -1126,56 +1074,13 @@ export default function Tasks() {
                     type="button"
                     className="add-task-reminder-picker-ok"
                     disabled={(recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length) === 0}
-                    onClick={() => {
-                      setRecurringDates(recurringMode === 'calendar' ? [...recurringManualDates].sort() : recurringFilteredDates);
-                      setShowRecurringPicker(false);
-                    }}
+                    onClick={() => setRecurringDates(recurringMode === 'calendar' ? [...recurringManualDates].sort() : recurringFilteredDates)}
                   >
                     Добавить на {recurringMode === 'calendar' ? recurringManualDates.length : recurringFilteredDates.length} дн.
                   </button>
                 </div>
-              </div>
-            )}
-            {showReminderTimePicker && (
-              <div className="add-task-reminder-picker-overlay" onClick={() => setShowReminderTimePicker(false)}>
-                <div className="add-task-reminder-picker card island" onClick={(e) => e.stopPropagation()}>
-                  <p className="add-task-reminder-picker-title">Время уведомления</p>
-                  <div className="add-task-reminder-picker-columns">
-                    <div className="add-task-reminder-column">
-                      <span className="add-task-reminder-column-label">Час</span>
-                      <div className="add-task-reminder-column-scroll">
-                        {Array.from({ length: 24 }, (_, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            className={`add-task-reminder-option ${reminderHour === i ? 'selected' : ''}`}
-                            onClick={() => setReminderHour(i)}
-                          >
-                            {String(i).padStart(2, '0')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="add-task-reminder-column">
-                      <span className="add-task-reminder-column-label">Мин</span>
-                      <div className="add-task-reminder-column-scroll">
-                        {Array.from({ length: 60 }, (_, i) => (
-                          <button
-                            key={i}
-                            type="button"
-                            className={`add-task-reminder-option ${reminderMinute === i ? 'selected' : ''}`}
-                            onClick={() => setReminderMinute(i)}
-                          >
-                            {String(i).padStart(2, '0')}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <button type="button" className="add-task-reminder-picker-ok" onClick={() => setShowReminderTimePicker(false)}>Готово</button>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
             <div className="add-task-row add-task-row-category" onClick={() => categoryInputRef.current?.focus()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && categoryInputRef.current?.focus()}>
               <span className="add-task-row-label">Категория</span>
               <input

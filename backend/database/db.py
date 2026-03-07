@@ -6,7 +6,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, List
 
-from config import DB_PATH, get_moscow_regen_date, get_user_today
+from config import DB_PATH, get_moscow_regen_date, get_user_date_after_0300, get_user_today
 
 
 class Database:
@@ -71,6 +71,10 @@ class Database:
             cursor.execute('ALTER TABLE players ADD COLUMN slots_total_won INTEGER DEFAULT 0')
         if 'events_avoided' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN events_avoided INTEGER DEFAULT 0')
+        if 'total_deaths' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN total_deaths INTEGER DEFAULT 0')
+        if 'deaths_from_rarest_event' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN deaths_from_rarest_event INTEGER DEFAULT 0')
         cursor.execute('PRAGMA table_info(tasks)')
         task_cols = [row[1] for row in cursor.fetchall()]
         if 'order_index' not in task_cols:
@@ -800,11 +804,30 @@ class Database:
         conn.commit()
         conn.close()
 
+    def record_death(self, user_id: int, event_id: int, rarest_event_ids: list) -> None:
+        """Учесть смерть: +1 total_deaths, и +1 deaths_from_rarest_event если event_id в rarest_event_ids."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'UPDATE players SET total_deaths = COALESCE(total_deaths, 0) + 1 WHERE user_id = ?',
+            (user_id,),
+        )
+        if event_id in rarest_event_ids:
+            cursor.execute(
+                'UPDATE players SET deaths_from_rarest_event = COALESCE(deaths_from_rarest_event, 0) + 1 WHERE user_id = ?',
+                (user_id,),
+            )
+        conn.commit()
+        conn.close()
+
     def resurrect_player(self, user_id: int) -> None:
+        """Воскрешение: сброс статов, инвентаря, life_started_at = текущий «бункер-день» в часовом поясе игрока."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute('DELETE FROM inventory WHERE user_id = ?', (user_id,))
-        bunker_date = get_moscow_regen_date()
+        player = self.get_player(user_id)
+        tz_str = (player or {}).get("timezone") or "Europe/Moscow"
+        bunker_date = get_user_date_after_0300(tz_str)
         cursor.execute(
             'UPDATE players SET coins = 50, health = 10, hunger = 10, thirst = 10, life_started_at = ? WHERE user_id = ?',
             (bunker_date, user_id),

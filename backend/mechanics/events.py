@@ -278,6 +278,15 @@ def _get_default_weights() -> Dict[int, float]:
     return {ev["id"]: float(ev.get("base_weight", 1.0)) for ev in EVENTS_CONFIG}
 
 
+def get_rarest_death_event_ids() -> List[int]:
+    """Id событий с минимальным весом среди тех, что могут убить (death_flavor). Для ачивки «Везунчик»."""
+    lethal = [ev for ev in EVENTS_CONFIG if (ev.get("death_flavor") or "").strip()]
+    if not lethal:
+        return []
+    min_weight = min(float(ev.get("base_weight", 1)) for ev in lethal)
+    return [ev["id"] for ev in lethal if float(ev.get("base_weight", 1)) == min_weight]
+
+
 def get_event_chances(user_id: int | None = None) -> List[tuple]:
     """Список (название события, шанс в %). Динамические шансы или дефолт."""
     default = _get_default_weights()
