@@ -267,14 +267,16 @@ def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Нет в инвентаре")
     if body.item_id == "soup":
         db.change_hunger(user_id, 2)
-        effect = "(+2 голод)"
+        db.change_inventory(user_id, item_name, -1)
+        db.add_character_history(user_id, "event", "Съеден суп. +2 голод")
     elif body.item_id == "water":
         db.change_thirst(user_id, 2)
-        effect = "(+2 жажда)"
+        db.change_inventory(user_id, item_name, -1)
+        db.add_character_history(user_id, "event", "Выпита вода. +2 жажда")
     else:  # medkit
         db.change_health(user_id, 3)
-        effect = "(+3 HP)"
-    db.change_inventory(user_id, item_name, -1)
+        db.change_inventory(user_id, item_name, -1)
+        db.add_character_history(user_id, "event", "Использована аптечка. +3 HP")
     player = db.get_player(user_id)
     return {
         "ok": True,
