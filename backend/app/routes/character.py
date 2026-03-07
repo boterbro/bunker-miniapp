@@ -212,7 +212,6 @@ def regen_hp(user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Нужны полные голод и жажда (10/10)")
     db.change_health(user_id, 1)
     db.set_last_hp_regen_date(user_id, today)
-    db.add_character_history(user_id, "event", "Восстановление: полное питание (+1 HP)")
     player = db.get_player(user_id)
     return {
         "ok": True,
@@ -274,7 +273,6 @@ def use_item(body: UseItemBody, user_id: int = Depends(get_user_id)):
         db.change_health(user_id, 3)
         effect = "(+3 HP)"
     db.change_inventory(user_id, item_name, -1)
-    db.add_character_history(user_id, "use", f"Использовано: {item_name} {effect}")
     player = db.get_player(user_id)
     return {
         "ok": True,
@@ -311,8 +309,6 @@ def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Not enough coins")
     db.change_coins(user_id, -price)
     db.change_inventory(user_id, item_name, 1)
-    name_ru = next((it["name"] for it in SHOP_ITEMS if it["id"] == body.item_id), item_name)
-    db.add_character_history(user_id, "purchase", f"Куплено: {name_ru} (−{price} монет)")
     return {"ok": True, "item": item_name, "coins_left": coins - price}
 
 
@@ -481,11 +477,7 @@ def spin_slots(user_id: int = Depends(get_user_id)):
         db.change_coins(user_id, payout)
     db.update_slots_stats(user_id, SLOTS_COST, payout)
     if payout >= SLOTS_JACKPOT:
-        db.add_character_history(user_id, "slots_win", f"Слоты: три супа! +{SLOTS_JACKPOT} монет")
-    elif payout > 0:
-        db.add_character_history(user_id, "slots_win", f"Слоты: два супа, +{payout} монет")
-    else:
-        db.add_character_history(user_id, "event", "Слоты: −10 монет")
+        db.increment_slots_jackpot_count(user_id)
     player = db.get_player(user_id)
     return {
         "symbols": symbols,

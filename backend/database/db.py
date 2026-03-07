@@ -69,6 +69,8 @@ class Database:
             cursor.execute('ALTER TABLE players ADD COLUMN slots_total_spent INTEGER DEFAULT 0')
         if 'slots_total_won' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN slots_total_won INTEGER DEFAULT 0')
+        if 'slots_jackpot_count' not in columns:
+            cursor.execute('ALTER TABLE players ADD COLUMN slots_jackpot_count INTEGER DEFAULT 0')
         if 'events_avoided' not in columns:
             cursor.execute('ALTER TABLE players ADD COLUMN events_avoided INTEGER DEFAULT 0')
         if 'total_deaths' not in columns:
@@ -346,14 +348,11 @@ class Database:
         conn.commit()
         conn.close()
 
-    def prune_character_history(self, user_id: int) -> None:
-        """Удалить записи истории старше вчерашнего дня (хранить только сегодня и вчера)."""
+    def clear_all_character_history(self) -> None:
+        """Очистить историю событий у всех пользователей."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM character_history WHERE user_id = ? AND date(created_at) < date('now', '-1 day')",
-            (user_id,),
-        )
+        cursor.execute('DELETE FROM character_history')
         conn.commit()
         conn.close()
 
@@ -384,16 +383,20 @@ class Database:
         return n
 
     def get_slots_jackpot_count(self, user_id: int) -> int:
-        """Число выигрышей «три супа» в слотах (по истории)."""
+        """Число выигрышей «три супа» в слотах (из players.slots_jackpot_count)."""
+        player = self.get_player(user_id)
+        return (player or {}).get("slots_jackpot_count") or 0
+
+    def increment_slots_jackpot_count(self, user_id: int) -> None:
+        """Увеличить счётчик джекпотов (три супа) на 1."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT COUNT(*) FROM character_history WHERE user_id = ? AND kind = 'slots_win' AND message LIKE '%три супа%'",
+            'UPDATE players SET slots_jackpot_count = COALESCE(slots_jackpot_count, 0) + 1 WHERE user_id = ?',
             (user_id,),
         )
-        n = cursor.fetchone()[0] or 0
+        conn.commit()
         conn.close()
-        return n
 
     def update_slots_stats(self, user_id: int, spent: int, won: int) -> None:
         """Учесть один спин: +1 к количеству, прибавить spent к total_spent, won к total_won."""
@@ -411,14 +414,15 @@ class Database:
         conn.close()
 
     def reset_slots_stats(self, user_id: int) -> bool:
-        """Сбросить статистику слотов (спины, потрачено, выиграно) — как у нового игрока."""
+        """Сбросить статистику слотов (спины, потрачено, выиграно, джекпоты) — как у нового игрока."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
             '''UPDATE players SET
                slots_spins_count = 0,
                slots_total_spent = 0,
-               slots_total_won = 0
+               slots_total_won = 0,
+               slots_jackpot_count = 0
                WHERE user_id = ?''',
             (user_id,),
         )

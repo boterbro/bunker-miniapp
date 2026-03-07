@@ -30,6 +30,7 @@ def migrate(db_path: str) -> None:
         ("slots_spins_count", "ALTER TABLE players ADD COLUMN slots_spins_count INTEGER DEFAULT 0"),
         ("slots_total_spent", "ALTER TABLE players ADD COLUMN slots_total_spent INTEGER DEFAULT 0"),
         ("slots_total_won", "ALTER TABLE players ADD COLUMN slots_total_won INTEGER DEFAULT 0"),
+        ("slots_jackpot_count", "ALTER TABLE players ADD COLUMN slots_jackpot_count INTEGER DEFAULT 0"),
         ("events_avoided", "ALTER TABLE players ADD COLUMN events_avoided INTEGER DEFAULT 0"),
     ]
     for col, sql in players_add:
@@ -105,6 +106,11 @@ def migrate(db_path: str) -> None:
             )
         """)
         print("  + table daily_task_bonus_dates")
+
+    # Очистить историю событий у всех (только ночные и кнопочные события пишутся заново)
+    cursor.execute("DELETE FROM character_history")
+    if cursor.rowcount >= 0:
+        print("  character_history: очищена")
 
     conn.commit()
     conn.close()

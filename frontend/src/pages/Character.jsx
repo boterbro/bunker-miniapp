@@ -194,7 +194,6 @@ export default function Character() {
     try {
       await buyItem(itemId)
       load()
-      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -207,7 +206,6 @@ export default function Character() {
     try {
       const res = await useItem(itemId)
       if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
-      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -220,7 +218,6 @@ export default function Character() {
     try {
       const res = await regenHp()
       if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
-      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
     } finally {
@@ -245,7 +242,6 @@ export default function Character() {
         setSlotsResult({ symbols: res.symbols, payout: res.payout })
         setSlotsSpinning(false)
       }, 1200)
-      if (showHistory) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       if (slotsIntervalRef.current) clearInterval(slotsIntervalRef.current)
       setSlotsSpinning(false)

@@ -1578,13 +1578,13 @@ input, select {
   line-height: 1.4;
   color: var(--text);
 }
-.character-history-bubble-purchase { border-left: 3px solid var(--progress-fill); }
-.character-history-bubble-event,
+/* История: только ночные автособытия (синяя засечка) и события по кнопке (серая засечка) */
 .character-history-bubble-night-event {
   border-left: 3px solid #2563eb;
-}
-.character-history-bubble-night-event {
   background: var(--bg-elevated);
+}
+.character-history-bubble-event {
+  border-left: 3px solid var(--text-muted);
 }
 .character-history-bubble-night-badge {
   display: inline-block;
@@ -1594,12 +1594,6 @@ input, select {
   color: #2c5282;
   margin-bottom: 4px;
 }
-.character-history-bubble-slots-win {
-  border-left: 3px solid #d4a017;
-}
-.character-history-bubble-use { border-left: 3px solid var(--progress-fill); }
-/* любой неизвестный kind отображаем с синей полосой (как событие) */
-.character-history-bubble-default { border-left: 3px solid #2563eb; }
 .character-history-bubble-text {
   display: block;
 }
