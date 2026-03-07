@@ -5,6 +5,7 @@ import {
   buyItem,
   triggerEvent,
   useItem,
+  getCharacterHistory,
   getAchievements,
   regenHp,
   getAdminStatus,
@@ -77,6 +78,9 @@ export default function Character() {
   const [buyLoading, setBuyLoading] = useState(null)
   const [useLoading, setUseLoading] = useState(null)
   const [regenLoading, setRegenLoading] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
+  const [historyItems, setHistoryItems] = useState([])
+  const [historyLoading, setHistoryLoading] = useState(false)
   const [showAchievements, setShowAchievements] = useState(false)
   const [achievementsList, setAchievementsList] = useState([])
   const [achievementsLoading, setAchievementsLoading] = useState(false)
@@ -99,9 +103,23 @@ export default function Character() {
   const [slotsResult, setSlotsResult] = useState(null)
   const [slotsDisplay, setSlotsDisplay] = useState(['?', '?', '?'])
   const slotsIntervalRef = useRef(null)
+  const historyScrollRef = useRef(null)
   useEffect(() => {
     load()
   }, [])
+  useEffect(() => {
+    if (!showHistory) return
+    setHistoryLoading(true)
+    getCharacterHistory()
+      .then((res) => setHistoryItems(res.items || []))
+      .catch(() => setHistoryItems([]))
+      .finally(() => setHistoryLoading(false))
+  }, [showHistory])
+  useEffect(() => {
+    if (showHistory && historyItems.length > 0 && historyScrollRef.current) {
+      historyScrollRef.current.scrollTop = historyScrollRef.current.scrollHeight
+    }
+  }, [showHistory, historyItems.length])
   useEffect(() => {
     checkAdmin()
   }, [])
@@ -258,6 +276,7 @@ export default function Character() {
     tg.BackButton.show()
     const handleBack = () => {
       if (showAdmin) setShowAdmin(false)
+      else if (showHistory) setShowHistory(false)
       else if (showShop) setShowShop(false)
       else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
@@ -268,7 +287,7 @@ export default function Character() {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showAdmin, showShop, inventoryExpanded, eventResult])
+  }, [showAdmin, showHistory, showShop, inventoryExpanded, eventResult])
 
   async function loadAdminChances() {
     setAdminLoading(true)
@@ -377,6 +396,18 @@ export default function Character() {
           {loading ? '—' : Math.max(1, character?.days_alive ?? 0)} дн.
         </span>
         <div className="character-header-buttons">
+          <button
+            type="button"
+            className="character-header-history-btn"
+            onClick={() => setShowHistory(true)}
+            aria-label="История"
+          >
+            <svg className="character-history-icon" viewBox="0 0 24 24" aria-hidden>
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
+              <path d="M12 6v6l4 2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="3 2" />
+            </svg>
+          </button>
           <button
             type="button"
             className="character-header-history-btn"
@@ -583,6 +614,30 @@ export default function Character() {
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showHistory && (
+        <div className="history-fullscreen">
+          <header className="history-fullscreen-header">
+            <button type="button" className="history-back" onClick={() => setShowHistory(false)} aria-label="Назад">‹</button>
+            <h1 className="history-fullscreen-title">История</h1>
+          </header>
+          <div className="history-fullscreen-scroll" ref={historyScrollRef}>
+            {historyLoading && historyItems.length === 0 ? (
+              <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
+            ) : historyItems.length === 0 ? (
+              <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
+            ) : (
+              <div className="history-messages">
+                {historyItems.map((it) => (
+                  <div key={it.id} className={`card island history-island history-island-${(it.kind || 'event').replace(/_/g, '-')}`}>
+                    <span className="history-island-text">{it.message}</span>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>

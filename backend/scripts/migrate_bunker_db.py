@@ -68,8 +68,18 @@ def migrate(db_path: str) -> None:
         """)
         print("  + table subtasks")
 
-    cursor.execute("DROP TABLE IF EXISTS character_history")
-    print("  character_history: таблица удалена")
+    cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='character_history'")
+    if cursor.fetchone() is None:
+        cursor.execute("""
+            CREATE TABLE character_history (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        print("  + table character_history")
 
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='event_chances'")
     if cursor.fetchone() is None:

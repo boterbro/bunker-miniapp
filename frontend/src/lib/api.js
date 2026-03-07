@@ -297,6 +297,10 @@ export async function triggerEvent() {
   return data
 }
 
+export function getCharacterHistory() {
+  return api('/api/character/history')
+}
+
 export function getAchievements() {
   return api('/api/character/achievements')
 }

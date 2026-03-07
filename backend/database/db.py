@@ -100,6 +100,15 @@ class Database:
             )
         ''')
         cursor.execute('''
+            CREATE TABLE IF NOT EXISTS character_history (
+                id INTEGER PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                message TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+        cursor.execute('''
             CREATE TABLE IF NOT EXISTS event_chances (
                 user_id INTEGER NOT NULL,
                 event_id INTEGER NOT NULL,
@@ -327,6 +336,30 @@ class Database:
             cursor.execute('INSERT INTO inventory (user_id, item_name, quantity) VALUES (?, ?, ?)', (user_id, item_name, delta))
         conn.commit()
         conn.close()
+
+    def add_character_history(self, user_id: int, kind: str, message: str) -> None:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'INSERT INTO character_history (user_id, kind, message) VALUES (?, ?, ?)',
+            (user_id, kind, message),
+        )
+        conn.commit()
+        conn.close()
+
+    def get_character_history(self, user_id: int, limit: int = 200) -> List[Dict[str, Any]]:
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            'SELECT id, kind, message, created_at FROM character_history WHERE user_id = ? ORDER BY id ASC LIMIT ?',
+            (user_id, limit),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [
+            {"id": r[0], "kind": r[1], "message": r[2], "created_at": r[3]}
+            for r in rows
+        ]
 
     def get_tasks_completed_count(self, user_id: int) -> int:
         """Число задач, когда-либо отмеченных выполненными (completed_at IS NOT NULL)."""

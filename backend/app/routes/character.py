@@ -116,12 +116,30 @@ def _try_apply_night_phase(user_id: int) -> None:
     hp_penalty = 6 if (hunger_short and thirst_short) else (3 if (hunger_short or thirst_short) else 0)
     if hp_penalty > 0:
         db.change_health(user_id, -hp_penalty)
+        db.add_character_history(
+            user_id, "night_event",
+            f"Ночной сброс (−2 голод, −2 жажда). Не хватило запасов: −{hp_penalty} HP.",
+        )
+    else:
+        db.add_character_history(user_id, "night_event", "Ночной сброс (−2 голод, −2 жажда).")
     event = select_event(user_id)
     result = apply_event_to_player(user_id, event)
     player = db.get_player(user_id)
     if player.get("health", 10) <= 0:
         db.record_death(user_id, event.get("id", 0), get_rarest_death_event_ids())
+        text = (event.get("death_flavor") or event.get("description") or event.get("name") or "Событие")
+        db.add_character_history(user_id, "night_event", f"{event.get('name', 'Событие')}: {text} (смерть)")
         db.resurrect_player(user_id)
+    else:
+        cons = event.get("consequences", {})
+        suffix = _format_consequences(cons)
+        if result == "prevented":
+            required = event.get("required_item")
+            item_part = f", израсходован: {required}" if required else ""
+            msg = f"{event.get('name', 'Событие')}: (избежано{item_part})"
+        else:
+            msg = f"{event.get('name', 'Событие')}: {event.get('description', '')} {suffix}".strip()
+        db.add_character_history(user_id, "night_event", msg)
     db.set_last_auto_event_date(user_id, today)
 
 
@@ -293,6 +311,8 @@ def buy_item(body: BuyItemBody, user_id: int = Depends(get_user_id)):
         raise HTTPException(status_code=400, detail="Not enough coins")
     db.change_coins(user_id, -price)
     db.change_inventory(user_id, item_name, 1)
+    name_ru = next((it["name"] for it in SHOP_ITEMS if it["id"] == body.item_id), item_name)
+    db.add_character_history(user_id, "purchase", f"Куплено: {name_ru} (−{price} монет)")
     return {"ok": True, "item": item_name, "coins_left": coins - price}
 
 
@@ -368,6 +388,8 @@ def trigger_event(user_id: int = Depends(get_user_id)):
     else:
         cons = event.get("consequences", {})
         suffix = _format_consequences(cons)
+        msg = f"{event_name}: {text} {suffix}" if suffix else f"{event_name}: {text}"
+    db.add_character_history(user_id, "event", msg)
     db.set_last_manual_event_ts(user_id)
     if result == "prevented":
         db.increment_events_avoided(user_id)
@@ -476,6 +498,13 @@ def spin_slots(user_id: int = Depends(get_user_id)):
         "slots_total_spent": player.get("slots_total_spent", 0),
         "slots_total_won": player.get("slots_total_won", 0),
     }
+
+
+@router.get("/history")
+def get_history(user_id: int = Depends(get_user_id)):
+    """История: как чат, новое сообщение внизу."""
+    items = db.get_character_history(user_id)
+    return {"items": items}
 
 
 # Достижения: id, короткое название, описание, цель, тип (ключ для current)
