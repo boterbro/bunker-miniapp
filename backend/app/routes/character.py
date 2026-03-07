@@ -374,14 +374,14 @@ def trigger_event(user_id: int = Depends(get_user_id)):
 SLOTS_SYMBOLS = ["soup", "water", "medkit", "flashlight"]
 # Обычные веса: победы частые (~44% спинов), но матожидание < 10 — игрок потихоньку в минусе
 SLOTS_WEIGHTS = [0.46, 0.22, 0.22, 0.10]
-# Первые 5 спинов — «удача новичка»: суп ещё чаще, игрок в плюсе
-SLOTS_BEGINNER_WEIGHTS = [0.50, 0.20, 0.20, 0.10]
-# Спины 5–25 — плавный переход к обычным весам
+# Первые 10 спинов — «удача новичка»: суп чаще, за 10 круток игрок в плюсе на ~15–25 монет
+SLOTS_BEGINNER_WEIGHTS = [0.58, 0.16, 0.16, 0.10]
+# Спины 10–30 — плавный переход к обычным весам
 SLOTS_COST = 10
 SLOTS_JACKPOT = 30
 SLOTS_TWO_SOUP = 15
-SLOTS_BEGINNER_SPINS = 5
-SLOTS_TAPER_SPINS = 25
+SLOTS_BEGINNER_SPINS = 10
+SLOTS_TAPER_SPINS = 30
 
 
 def _slots_weights(spins_count: int, net_profit: int = 0) -> list:
