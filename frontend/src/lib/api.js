@@ -307,7 +307,20 @@ export async function spinSlots() {
     const char = await api('/api/character')
     await storage.setItem('character', JSON.stringify({ ...char, savedAt: Date.now() }))
   } catch (_) {}
-  return data
+  if (data.slots_spins_count != null || data.slots_total_spent != null || data.slots_total_won != null) {
+    try {
+      await storage.setItem(
+        'slots_stats',
+        JSON.stringify({
+          slots_spins_count: data.slots_spins_count ?? 0,
+          slots_total_spent: data.slots_total_spent ?? 0,
+          slots_total_won: data.slots_total_won ?? 0,
+        })
+      )
+    } catch (_) {}
+  }
+  const { slots_spins_count: _s, slots_total_spent: _t, slots_total_won: _w, ...rest } = data
+  return rest
 }
 
 export async function regenHp() {

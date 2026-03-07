@@ -384,8 +384,16 @@ SLOTS_BEGINNER_SPINS = 5
 SLOTS_TAPER_SPINS = 25
 
 
-def _slots_weights(spins_count: int) -> list:
-    """Веса в зависимости от номера спина: первые 5 — удача, потом плавно к обычным."""
+def _slots_weights(spins_count: int, net_profit: int = 0) -> list:
+    """Веса: если игрок в плюсе (net_profit > 0), снижаем шансы супа, чтобы незаметно уводить в минус."""
+    if net_profit > 0:
+        if net_profit >= 80:
+            return [0.22, 0.28, 0.28, 0.22]
+        if net_profit >= 50:
+            return [0.26, 0.26, 0.26, 0.22]
+        if net_profit >= 25:
+            return [0.30, 0.26, 0.26, 0.18]
+        return [0.34, 0.26, 0.26, 0.14]
     if spins_count < SLOTS_BEGINNER_SPINS:
         return SLOTS_BEGINNER_WEIGHTS
     if spins_count < SLOTS_TAPER_SPINS:
@@ -397,9 +405,9 @@ def _slots_weights(spins_count: int) -> list:
     return SLOTS_WEIGHTS
 
 
-def _spin_slots(spins_count: int = 999) -> list:
+def _spin_slots(spins_count: int = 999, net_profit: int = 0) -> list:
     """Три символа; тройка не-суп запрещена — заменяем третий."""
-    weights = _slots_weights(spins_count)
+    weights = _slots_weights(spins_count, net_profit)
     s1 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
     s2 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
     s3 = random.choices(SLOTS_SYMBOLS, weights=weights, k=1)[0]
@@ -428,8 +436,11 @@ def spin_slots(user_id: int = Depends(get_user_id)):
     if coins < SLOTS_COST:
         raise HTTPException(status_code=400, detail="Недостаточно монет (нужно 10)")
     spins_count = player.get("slots_spins_count") or 0
+    total_spent = player.get("slots_total_spent") or 0
+    total_won = player.get("slots_total_won") or 0
+    net_profit = total_won - total_spent
     db.change_coins(user_id, -SLOTS_COST)
-    symbols = _spin_slots(spins_count)
+    symbols = _spin_slots(spins_count, net_profit)
     payout = _slots_payout(symbols)
     if payout > 0:
         db.change_coins(user_id, payout)
