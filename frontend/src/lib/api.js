@@ -370,3 +370,7 @@ export function updateAdminPlayer(userId, patch) {
 export function adminResetSlotsStats(userId) {
   return api(`/api/admin/player/${userId}/reset-slots-stats`, { method: 'POST' })
 }
+
+export function adminBroadcast(message) {
+  return api('/api/admin/broadcast', { method: 'POST', body: JSON.stringify({ message }) })
+}

@@ -1,9 +1,11 @@
 """API админ-панели: только для user_id из ADMIN_USER_IDS."""
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from database.db import db
 from app.deps import get_user_id, require_admin
+from app.telegram_send import send_telegram_message
 from mechanics.events import get_event_chances, EVENTS_CONFIG
 
 router = APIRouter()
@@ -92,6 +94,28 @@ def admin_reset_slots_stats(target_user_id: int, _: int = Depends(require_admin)
     if not ok:
         raise HTTPException(status_code=404, detail="Player not found")
     return {"ok": True, "user_id": target_user_id}
+
+
+class BroadcastBody(BaseModel):
+    message: str
+
+
+@router.post("/broadcast")
+def admin_broadcast(body: BroadcastBody, _: int = Depends(require_admin)):
+    """Отправить сообщение в чат с ботом всем пользователям (публичная рассылка)."""
+    text = (body.message or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="message required")
+    token = os.getenv("BOT_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=500, detail="BOT_TOKEN not set")
+    players = db.list_players()
+    sent = 0
+    for p in players:
+        chat_id = p.get("user_id")
+        if chat_id and send_telegram_message(chat_id, text, token):
+            sent += 1
+    return {"ok": True, "sent": sent, "total": len(players)}
 
 
 @router.patch("/player/{target_user_id}")

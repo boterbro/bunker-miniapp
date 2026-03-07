@@ -17,6 +17,7 @@ import {
   getAdminPlayer,
   updateAdminPlayer,
   adminResetSlotsStats,
+  adminBroadcast,
 } from '../lib/api'
 import * as storage from '../lib/storage'
 import { detectDeviceTimezone } from '../lib/timezone'
@@ -106,6 +107,8 @@ export default function Character() {
   const [adminPlayerEdit, setAdminPlayerEdit] = useState({ coins: '', health: '', hunger: '', thirst: '' })
   const [adminLoading, setAdminLoading] = useState(false)
   const [adminResetLoading, setAdminResetLoading] = useState(false)
+  const [broadcastMessage, setBroadcastMessage] = useState('')
+  const [broadcastLoading, setBroadcastLoading] = useState(false)
   const [dataFromCache, setDataFromCache] = useState(false)
   const [showSlots, setShowSlots] = useState(false)
   const [slotsSpinning, setSlotsSpinning] = useState(false)
@@ -711,6 +714,21 @@ export default function Character() {
               <h4 className="character-admin-section-title">Кулдаун кнопки «Событие»</h4>
               <button type="button" className="character-btn character-btn-sm" onClick={handleAdminResetCooldown} disabled={adminResetLoading}>
                 {adminResetLoading ? '…' : 'Сбросить кулдаун'}
+              </button>
+            </section>
+
+            <section className="character-admin-section">
+              <h4 className="character-admin-section-title">Публичное сообщение</h4>
+              <p className="character-admin-hint">Отправить сообщение в чат с ботом всем пользователям.</p>
+              <textarea
+                className="character-admin-broadcast-input"
+                placeholder="Текст сообщения..."
+                value={broadcastMessage}
+                onChange={(e) => setBroadcastMessage(e.target.value)}
+                rows={3}
+              />
+              <button type="button" className="character-btn character-btn-sm" onClick={async () => { if (!broadcastMessage.trim()) return; setBroadcastLoading(true); try { const r = await adminBroadcast(broadcastMessage.trim()); alert(`Отправлено: ${r.sent} из ${r.total}`); setBroadcastMessage(''); } catch (e) { alert(e.message); } finally { setBroadcastLoading(false); } }} disabled={broadcastLoading || !broadcastMessage.trim()}>
+                {broadcastLoading ? '…' : 'Отправить всем'}
               </button>
             </section>
 

@@ -758,6 +758,130 @@ input, select {
 .add-task-row-tappable { cursor: pointer; }
 .add-task-row-input-full { max-width: none; flex: 1; text-align: left; }
 .add-task-row-category { cursor: text; }
+.add-task-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.add-task-reminder-toggle {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.add-task-reminder-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.add-task-reminder-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--progress);
+  border-radius: 24px;
+  transition: 0.2s;
+}
+.add-task-reminder-slider::before {
+  content: '';
+  position: absolute;
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background: var(--text);
+  border-radius: 50%;
+  transition: 0.2s;
+}
+.add-task-reminder-toggle input:checked + .add-task-reminder-slider {
+  background: var(--progress-fill);
+}
+.add-task-reminder-toggle input:checked + .add-task-reminder-slider::before {
+  transform: translateX(20px);
+}
+.add-task-reminder-time-btn {
+  padding: 8px 14px;
+  font-size: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+}
+.add-task-reminder-picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  background: rgba(0,0,0,0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.add-task-reminder-picker {
+  padding: 20px;
+  max-width: 280px;
+  width: 100%;
+}
+.add-task-reminder-picker-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.add-task-reminder-picker-columns {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.add-task-reminder-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.add-task-reminder-column-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.add-task-reminder-column-scroll {
+  height: 160px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+.add-task-reminder-option {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 15px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+}
+.add-task-reminder-option:hover { background: var(--border); }
+.add-task-reminder-option.selected {
+  background: var(--progress-fill);
+  color: var(--bg);
+}
+.add-task-reminder-picker-ok {
+  width: 100%;
+  padding: 12px;
+  font-size: 15px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: var(--progress-fill);
+  color: var(--bg);
+  cursor: pointer;
+}
 .add-task-date-picker-island {
   margin-bottom: 16px;
   padding: 12px;
@@ -1713,6 +1837,23 @@ input, select {
   font-size: 14px;
   color: var(--text-muted);
   margin: 0 0 8px;
+}
+.character-admin-hint {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 8px;
+}
+.character-admin-broadcast-input {
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  color: var(--text);
+  resize: vertical;
+  box-sizing: border-box;
 }
 .character-admin-table-wrap {
   overflow-x: auto;

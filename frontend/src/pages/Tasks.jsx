@@ -138,6 +138,10 @@ export default function Tasks() {
   const [newCategory, setNewCategory] = useState('')
   const [newSubtasks, setNewSubtasks] = useState([''])
   const [addError, setAddError] = useState('')
+  const [reminderEnabled, setReminderEnabled] = useState(false)
+  const [reminderHour, setReminderHour] = useState(9)
+  const [reminderMinute, setReminderMinute] = useState(0)
+  const [showReminderTimePicker, setShowReminderTimePicker] = useState(false)
   const categoryInputRef = useRef(null)
   const [detailTask, setDetailTask] = useState(null)
   const [taskToDeleteForConfirm, setTaskToDeleteForConfirm] = useState(null)
@@ -341,17 +345,27 @@ export default function Tasks() {
     }
     const deadline = newTaskDate || selectedDate || todayKey()
     const subtasks = newSubtasks.map((s) => s.trim()).filter(Boolean)
+    let remind_at = null
+    if (reminderEnabled) {
+      const [y, m, d] = deadline.split('-').map(Number)
+      const dt = new Date(y, m - 1, d, reminderHour, reminderMinute, 0)
+      remind_at = dt.toISOString().slice(0, 19)
+    }
     try {
       await createTask({
         title: newTitle.trim(),
         category: newCategory.trim(),
         deadline,
         subtasks,
+        remind_at,
       })
       setShowAddModal(false)
       setNewTitle('')
       setNewCategory('')
       setNewSubtasks([''])
+      setReminderEnabled(false)
+      setReminderHour(9)
+      setReminderMinute(0)
       refresh()
     } catch (e) {
       const msg = (e && e.message) ? String(e.message) : ''
@@ -891,6 +905,66 @@ export default function Tasks() {
                 </div>
               )
             })()}
+            <div className="add-task-row add-task-reminder-row">
+              <span className="add-task-row-label">Уведомление</span>
+              <label className="add-task-reminder-toggle">
+                <input
+                  type="checkbox"
+                  checked={reminderEnabled}
+                  onChange={(e) => setReminderEnabled(e.target.checked)}
+                />
+                <span className="add-task-reminder-slider" />
+              </label>
+              {reminderEnabled && (
+                <button
+                  type="button"
+                  className="add-task-reminder-time-btn"
+                  onClick={() => setShowReminderTimePicker(true)}
+                >
+                  Задать время {String(reminderHour).padStart(2, '0')}:{String(reminderMinute).padStart(2, '0')}
+                </button>
+              )}
+            </div>
+            {showReminderTimePicker && (
+              <div className="add-task-reminder-picker-overlay" onClick={() => setShowReminderTimePicker(false)}>
+                <div className="add-task-reminder-picker card island" onClick={(e) => e.stopPropagation()}>
+                  <p className="add-task-reminder-picker-title">Время уведомления</p>
+                  <div className="add-task-reminder-picker-columns">
+                    <div className="add-task-reminder-column">
+                      <span className="add-task-reminder-column-label">Час</span>
+                      <div className="add-task-reminder-column-scroll">
+                        {Array.from({ length: 24 }, (_, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            className={`add-task-reminder-option ${reminderHour === i ? 'selected' : ''}`}
+                            onClick={() => setReminderHour(i)}
+                          >
+                            {String(i).padStart(2, '0')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="add-task-reminder-column">
+                      <span className="add-task-reminder-column-label">Мин</span>
+                      <div className="add-task-reminder-column-scroll">
+                        {[0, 15, 30, 45].map((i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            className={`add-task-reminder-option ${reminderMinute === i ? 'selected' : ''}`}
+                            onClick={() => setReminderMinute(i)}
+                          >
+                            {String(i).padStart(2, '0')}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" className="add-task-reminder-picker-ok" onClick={() => setShowReminderTimePicker(false)}>Готово</button>
+                </div>
+              </div>
+            )}
             <div className="add-task-row add-task-row-category" onClick={() => categoryInputRef.current?.focus()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && categoryInputRef.current?.focus()}>
               <span className="add-task-row-label">Категория</span>
               <input

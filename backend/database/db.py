@@ -427,7 +427,7 @@ class Database:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
-            '''SELECT id, title, category, deadline, status, order_index, is_important
+            '''SELECT id, title, category, deadline, status, order_index, is_important, remind_at
                FROM tasks WHERE user_id = ? ORDER BY deadline ASC, order_index ASC''',
             (user_id,),
         )
@@ -456,10 +456,35 @@ class Database:
                 "status": row[4],
                 "order_index": row[5] if len(row) > 5 else 0,
                 "is_important": bool((row[6] if len(row) > 6 else 0)),
+                "remind_at": row[7] if len(row) > 7 else None,
                 "subtasks_total": total,
                 "subtasks_completed": min(completed, total),
             })
         return result
+
+    def get_tasks_due_reminder(self, now_iso: str) -> List[Dict[str, Any]]:
+        """Задачи, по которым пора отправить напоминание (remind_at <= now)."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''SELECT id, user_id, title, remind_at FROM tasks
+               WHERE remind_at IS NOT NULL AND remind_at <= ?
+               ORDER BY remind_at ASC''',
+            (now_iso,),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        return [{"id": r[0], "user_id": r[1], "title": r[2], "remind_at": r[3]} for r in rows]
+
+    def clear_remind_at(self, task_id: int) -> bool:
+        """Сбросить remind_at после отправки напоминания."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute("UPDATE tasks SET remind_at = NULL WHERE id = ?", (task_id,))
+        ok = cursor.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
 
     def add_task(
         self,

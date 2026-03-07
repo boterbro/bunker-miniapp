@@ -17,6 +17,7 @@ class CreateTaskBody(BaseModel):
     order_index: int = 0
     is_important: bool = False
     subtasks: list[str] = []
+    remind_at: str | None = None
 
 
 class ReorderBody(BaseModel):
@@ -79,6 +80,7 @@ def create_task(body: CreateTaskBody, user_id: int = Depends(get_user_id)):
             body.category.strip(),
             body.deadline,
             order_index=body.order_index,
+            remind_at=body.remind_at,
             is_important=body.is_important,
         )
         for i, st in enumerate(body.subtasks):
