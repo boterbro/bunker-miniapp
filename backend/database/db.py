@@ -369,6 +369,23 @@ class Database:
         conn.commit()
         conn.close()
 
+    def reset_slots_stats(self, user_id: int) -> bool:
+        """Сбросить статистику слотов (спины, потрачено, выиграно) — как у нового игрока."""
+        conn = sqlite3.connect(self.db_path)
+        cursor = conn.cursor()
+        cursor.execute(
+            '''UPDATE players SET
+               slots_spins_count = 0,
+               slots_total_spent = 0,
+               slots_total_won = 0
+               WHERE user_id = ?''',
+            (user_id,),
+        )
+        ok = cursor.rowcount > 0
+        conn.commit()
+        conn.close()
+        return ok
+
     def get_tasks_for_user(self, user_id: int) -> List[Dict[str, Any]]:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()

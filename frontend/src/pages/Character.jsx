@@ -15,6 +15,7 @@ import {
   getAdminPlayers,
   getAdminPlayer,
   updateAdminPlayer,
+  adminResetSlotsStats,
 } from '../lib/api'
 import * as storage from '../lib/storage'
 import { detectDeviceTimezone } from '../lib/timezone'
@@ -367,6 +368,19 @@ export default function Character() {
       setAdminLoading(false)
     }
   }
+  async function resetAdminPlayerSlotsStats() {
+    if (!adminPlayer) return
+    const id = adminPlayer.user_id
+    setAdminLoading(true)
+    try {
+      await adminResetSlotsStats(id)
+      await loadAdminPlayer()
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setAdminLoading(false)
+    }
+  }
 
   const inventoryRaw = character?.inventory || []
   const inventoryOrder = { суп: 0, вода: 1, аптечка: 2 }
@@ -687,6 +701,8 @@ export default function Character() {
                   {(adminPlayer.slots_spins_count != null && adminPlayer.slots_spins_count > 0) && (
                     <p className="character-admin-slots-stats">
                       Слоты: {adminPlayer.slots_spins_count} спинов, −{adminPlayer.slots_total_spent ?? 0} потрачено, +{adminPlayer.slots_total_won ?? 0} выиграно, итого {adminPlayer.slots_net != null ? (adminPlayer.slots_net >= 0 ? '+' : '') + adminPlayer.slots_net : '—'}
+                      {' '}
+                      <button type="button" className="character-btn character-btn-sm" onClick={resetAdminPlayerSlotsStats} disabled={adminLoading} title="Как у нового игрока, для проверки рулетки">Сбросить стат. слотов</button>
                     </p>
                   )}
                   <div className="character-admin-edit-row">

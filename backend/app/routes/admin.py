@@ -85,6 +85,15 @@ class AdminUpdatePlayerBody(BaseModel):
     thirst: int | None = None
 
 
+@router.post("/player/{target_user_id}/reset-slots-stats")
+def admin_reset_slots_stats(target_user_id: int, _: int = Depends(require_admin)):
+    """Сбросить статистику слотов у игрока (спины, потрачено, выиграно) — как у нового, для проверки рулетки."""
+    ok = db.reset_slots_stats(target_user_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="Player not found")
+    return {"ok": True, "user_id": target_user_id}
+
+
 @router.patch("/player/{target_user_id}")
 def admin_update_player(target_user_id: int, body: AdminUpdatePlayerBody, _: int = Depends(require_admin)):
     """Изменить монеты и статы персонажа игрока."""
