@@ -1460,11 +1460,6 @@ input, select {
 }
 .character-header-history-btn:hover { color: var(--text); }
 .character-header-history-btn:focus { outline: none; }
-.character-history-icon {
-  width: 24px;
-  height: 24px;
-  display: block;
-}
 .character-achievements-icon {
   width: 24px;
   height: 24px;
@@ -1561,52 +1556,6 @@ input, select {
   color: var(--text-muted);
   min-width: 2.5em;
   text-align: right;
-}
-.character-history-messages {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.character-history-bubble {
-  align-self: flex-start;
-  max-width: 92%;
-  padding: 12px 14px;
-  background: var(--island);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--text);
-}
-/* История: только ночные автособытия (синяя засечка) и события по кнопке (серая засечка) */
-.character-history-bubble-night-event {
-  border-left: 3px solid #2563eb;
-  background: var(--bg-elevated);
-}
-.character-history-bubble-event {
-  border-left: 3px solid var(--text-muted);
-}
-.character-history-bubble-night-badge {
-  display: inline-block;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #2c5282;
-  margin-bottom: 4px;
-}
-.character-history-bubble-text {
-  display: block;
-}
-.character-history-bubble-count {
-  margin-left: 4px;
-  opacity: 0.9;
-  font-weight: 600;
-}
-.character-history-bubble-time {
-  display: block;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 6px;
 }
 
 /* Контент страницы персонажа: в ровень по ширине с островками на других страницах */

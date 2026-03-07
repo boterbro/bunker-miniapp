@@ -7,7 +7,7 @@
    cd backend
    python scripts/migrate_bunker_db.py "путь/к/bunker.db"
    ```
-   Скрипт добавит недостающие колонки в `players` и `tasks`, создаст таблицы `subtasks`, `character_history`, `event_chances`, `daily_task_bonus_dates`. Данные не удаляются.
+   Скрипт добавит недостающие колонки в `players` и `tasks`, создаст таблицы `subtasks`, `event_chances`, `daily_task_bonus_dates`. Данные не удаляются.
 
 2. В `.env` мини-аппа укажи путь к этой БД:
    ```

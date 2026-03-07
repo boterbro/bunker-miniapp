@@ -5,7 +5,6 @@ import {
   buyItem,
   triggerEvent,
   useItem,
-  getCharacterHistory,
   getAchievements,
   regenHp,
   getAdminStatus,
@@ -58,18 +57,6 @@ function formatConsequences(cons) {
 const USABLE_ITEMS = ['суп', 'вода', 'аптечка']
 const ITEM_ID_BY_NAME = { суп: 'soup', вода: 'water', аптечка: 'medkit' }
 
-function formatHistoryTime(createdAt) {
-  if (!createdAt) return ''
-  const d = new Date(createdAt)
-  if (isNaN(d.getTime())) return ''
-  const now = new Date()
-  const sameDay = d.getDate() === now.getDate() && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear()
-  if (sameDay) {
-    return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-  }
-  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-}
-
 function formatCooldown(sec) {
   if (sec <= 0) return ''
   const h = Math.floor(sec / 3600)
@@ -90,13 +77,9 @@ export default function Character() {
   const [buyLoading, setBuyLoading] = useState(null)
   const [useLoading, setUseLoading] = useState(null)
   const [regenLoading, setRegenLoading] = useState(false)
-  const [showHistory, setShowHistory] = useState(false)
-  const [historyItems, setHistoryItems] = useState([])
-  const [historyLoading, setHistoryLoading] = useState(false)
   const [showAchievements, setShowAchievements] = useState(false)
   const [achievementsList, setAchievementsList] = useState([])
   const [achievementsLoading, setAchievementsLoading] = useState(false)
-  const [historyShowLoadingLabel, setHistoryShowLoadingLabel] = useState(false)
   const [eventCooldownSec, setEventCooldownSec] = useState(0)
   const [showEventCooldownModal, setShowEventCooldownModal] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
@@ -116,10 +99,6 @@ export default function Character() {
   const [slotsResult, setSlotsResult] = useState(null)
   const [slotsDisplay, setSlotsDisplay] = useState(['?', '?', '?'])
   const slotsIntervalRef = useRef(null)
-  const historyScrollRef = useRef(null)
-  const historyLoadingDelayRef = useRef(null)
-  const showHistoryRef = useRef(showHistory)
-  showHistoryRef.current = showHistory
   useEffect(() => {
     load()
   }, [])
@@ -264,7 +243,6 @@ export default function Character() {
       if (res.character) setCharacter((prev) => (prev ? { ...prev, ...res.character } : res.character))
       else if (res.died) load()
       if (res?.character) setEventCooldownSec(6 * 3600)
-      if (showHistoryRef.current) getCharacterHistory().then((r) => setHistoryItems(r?.items || []))
     } catch (e) {
       alert(e.message)
       if (e.cooldownRemainingSec != null) setEventCooldownSec(e.cooldownRemainingSec)
@@ -275,46 +253,11 @@ export default function Character() {
   }
 
   useEffect(() => {
-    if (!showHistory) return
-    setHistoryLoading(true)
-    setHistoryShowLoadingLabel(false)
-    if (historyLoadingDelayRef.current) clearTimeout(historyLoadingDelayRef.current)
-    historyLoadingDelayRef.current = setTimeout(() => setHistoryShowLoadingLabel(true), 400)
-    getCharacterHistory()
-      .then((res) => setHistoryItems(res.items || []))
-      .catch(() => setHistoryItems([]))
-      .finally(() => {
-        setHistoryLoading(false)
-        setHistoryShowLoadingLabel(false)
-        if (historyLoadingDelayRef.current) {
-          clearTimeout(historyLoadingDelayRef.current)
-          historyLoadingDelayRef.current = null
-        }
-      })
-    return () => {
-      if (historyLoadingDelayRef.current) clearTimeout(historyLoadingDelayRef.current)
-    }
-  }, [showHistory])
-  const refreshHistory = () => {
-    if (!showHistory) return
-    getCharacterHistory()
-      .then((res) => setHistoryItems(res.items || []))
-      .catch(() => setHistoryItems([]))
-  }
-
-  useEffect(() => {
-    if (showHistory && historyItems.length > 0 && historyScrollRef.current) {
-      historyScrollRef.current.scrollTop = historyScrollRef.current.scrollHeight
-    }
-  }, [showHistory, historyItems.length])
-
-  useEffect(() => {
     const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
     if (!tg?.BackButton) return
     tg.BackButton.show()
     const handleBack = () => {
       if (showAdmin) setShowAdmin(false)
-      else if (showHistory) setShowHistory(false)
       else if (showShop) setShowShop(false)
       else if (inventoryExpanded) setInventoryExpanded(false)
       else if (eventResult) setEventResult(null)
@@ -325,7 +268,7 @@ export default function Character() {
       if (tg.BackButton.offClick) tg.BackButton.offClick(handleBack)
       tg.BackButton.hide()
     }
-  }, [showAdmin, showHistory, showShop, inventoryExpanded, eventResult])
+  }, [showAdmin, showShop, inventoryExpanded, eventResult])
 
   async function loadAdminChances() {
     setAdminLoading(true)
@@ -442,18 +385,6 @@ export default function Character() {
           >
             <svg className="character-achievements-icon" viewBox="0 0 24 24" aria-hidden>
               <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.5L5.7 21l2.3-7-6-4.6h7.6L12 2z" fill="currentColor" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="character-header-history-btn"
-            onClick={() => setShowHistory(true)}
-            aria-label="История"
-          >
-            <svg className="character-history-icon" viewBox="0 0 24 24" aria-hidden>
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" fill="none" />
-              <path d="M12 6v6l4 2" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray="4 3" />
             </svg>
           </button>
         </div>
@@ -652,43 +583,6 @@ export default function Character() {
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showHistory && (
-        <div className="character-history-fullscreen">
-          <header className="character-history-header">
-            <span className="character-history-title">История</span>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button type="button" className="character-history-close" onClick={refreshHistory} aria-label="Обновить" title="Обновить">↻</button>
-              <button type="button" className="character-history-close" onClick={() => setShowHistory(false)} aria-label="Закрыть">✕</button>
-            </div>
-          </header>
-          <div className="character-history-scroll" ref={historyScrollRef}>
-            {historyShowLoadingLabel ? (
-              <p className="text-muted" style={{ padding: 16 }}>Загрузка...</p>
-            ) : historyLoading && historyItems.length === 0 ? (
-              <p className="text-muted" style={{ padding: 16 }}>&nbsp;</p>
-            ) : historyItems.length === 0 ? (
-              <p className="text-muted" style={{ padding: 16 }}>Пока ничего нет</p>
-            ) : (
-              <div className="character-history-messages">
-                {historyItems.map((it) => (
-                  <div key={it.id} className={`character-history-bubble character-history-bubble-${(it.kind || 'event').replace(/_/g, '-')}`}>
-                    {it.kind === 'night_event' && (
-                      <span className="character-history-bubble-night-badge">Ночное событие</span>
-                    )}
-                    <span className="character-history-bubble-text">{it.message}</span>
-                    {it.created_at && (
-                      <span className="character-history-bubble-time">
-                        {formatHistoryTime(it.created_at)}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
             )}
           </div>
         </div>
