@@ -1,0 +1,15 @@
+[Unit]
+Description=Bunker Mini App (bot + backend)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/bunker-miniapp
+EnvironmentFile=/root/bunker-miniapp/.env
+ExecStart=/root/bunker-miniapp/venv/bin/python run_all.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
