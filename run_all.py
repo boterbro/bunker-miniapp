@@ -1,16 +1,15 @@
 """
-Точка входа для деплоя на Amvera: в одном процессе запускаются
-1) FastAPI-бэкенд (uvicorn на порту 80)
+Точка входа: в одном процессе запускаются
+1) FastAPI-бэкенд (uvicorn)
 2) Бот-лаунчер (aiogram polling).
 
-Переменные окружения задаются в панели Amvera (BOT_TOKEN, MINIAPP_URL, DATA_DIR и т.д.).
+Переменные окружения: BOT_TOKEN, MINIAPP_URL, DATA_DIR, PORT и т.д.
 """
 import os
 import sys
 import threading
 import asyncio
 
-# Для вывода логов в консоль Amvera
 os.environ.setdefault("PYTHONUNBUFFERED", "1")
 
 
@@ -25,7 +24,7 @@ def run_backend():
 
 
 def main():
-    # Запускаем бэкенд в фоновом потоке (Amvera ожидает приложение на порту 80)
+    # Запускаем бэкенд в фоновом потоке
     t = threading.Thread(target=run_backend, daemon=True)
     t.start()
     # Даём uvicorn время подняться

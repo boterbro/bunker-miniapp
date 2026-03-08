@@ -1,7 +1,0 @@
-# Объединённые зависимости для деплоя на Amvera: бэкенд (FastAPI) + бот-лаунчер (aiogram)
-fastapi>=0.109.0
-uvicorn[standard]>=0.27.0
-pydantic>=2.0
-python-dotenv>=1.0.0
-pytz>=2024.1
-aiogram>=3.0.0
