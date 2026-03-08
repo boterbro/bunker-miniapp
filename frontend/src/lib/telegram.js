@@ -25,11 +25,33 @@ export function initTelegram() {
   }
 }
 
+/** Вызвать системный запрос «Добавить на главный экран» (Bot API 8.0+). Если метод недоступен — показываем подсказку. */
+export function addToHomeScreen() {
+  const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
+  if (!tg) return
+  if (typeof tg.addToHomeScreen === 'function') {
+    tg.addToHomeScreen()
+  } else {
+    tg.showAlert?.(
+      'Ваша версия Telegram не поддерживает добавление ярлыка. Обновите приложение до последней версии.'
+    )
+  }
+}
+
+/** Доступна ли функция добавления на главный экран (Bot API 8.0+). */
+export function isAddToHomeScreenAvailable() {
+  return typeof window !== 'undefined' && typeof window.Telegram?.WebApp?.addToHomeScreen === 'function'
+}
+
 export function showHomeScreenHint() {
   if (typeof window !== 'undefined' && window.Telegram?.WebApp) {
-    window.Telegram.WebApp.showAlert(
-      'Можно добавить ярлык приложения на главный экран через меню ⋮ вверху справа → «Добавить на главный экран».'
-    )
+    if (typeof window.Telegram.WebApp.addToHomeScreen === 'function') {
+      window.Telegram.WebApp.addToHomeScreen()
+    } else {
+      window.Telegram.WebApp.showAlert?.(
+        'Можно добавить ярлык приложения на главный экран через меню ⋮ вверху справа → «Добавить на главный экран».'
+      )
+    }
   }
 }
 

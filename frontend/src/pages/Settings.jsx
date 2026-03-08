@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { getProfile, updateProfile, getOverdueTasks, getAdminStatus } from '../lib/api'
+import { addToHomeScreen, isAddToHomeScreenAvailable } from '../lib/telegram'
 import { TIMEZONE_OPTIONS } from '../lib/timezone'
 
 export default function Settings() {
@@ -122,6 +123,18 @@ export default function Settings() {
           </div>
         </Link>
       </div>
+
+      {isAddToHomeScreenAvailable() && (
+      <div className="card">
+        <button
+          type="button"
+          onClick={addToHomeScreen}
+          style={{ width: '100%', padding: '12px 16px', textAlign: 'left', background: 'var(--tg-theme-button-color)', color: 'var(--tg-theme-button-text-color)', border: 'none', borderRadius: 8, fontSize: 16, cursor: 'pointer' }}
+        >
+          Добавить ярлык на главный экран
+        </button>
+      </div>
+      )}
 
       {isAdmin && (
       <div className="card">
