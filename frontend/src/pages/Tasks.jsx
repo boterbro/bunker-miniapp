@@ -374,7 +374,12 @@ export default function Tasks() {
       return
     }
     const subtasks = newSubtasks.map((s) => s.trim()).filter(Boolean)
-    const deadlines = recurringDates.length > 0 ? recurringDates : [newTaskDate || selectedDate || todayKey()]
+    const deadlines =
+      recurringDates.length > 0
+        ? recurringDates
+        : recurringEnabled && recurringManualDates.length > 0
+          ? [...recurringManualDates].sort()
+          : [newTaskDate || selectedDate || todayKey()]
     try {
       const categoryToSave = newCategory.trim()
       for (const deadline of deadlines) {
