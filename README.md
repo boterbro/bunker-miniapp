@@ -73,13 +73,13 @@ npm run dev
 
 ## Деплой
 
-Подробная инструкция: [docs/DEPLOY.md](docs/DEPLOY.md).
+Кратко: [DEPLOY.md](DEPLOY.md).
 
-Кратко:
+1. **Backend** — из папки `backend`: `pip install -r requirements.txt`, запуск `uvicorn app.main:app --host 0.0.0.0 --port <PORT>`. Переменные: `BOT_TOKEN`, при необходимости `DATA_DIR`.
+2. **Frontend** — в `frontend/.env` укажи `VITE_API_URL=https://адрес-API` (без слэша), `npm run build`, залей `frontend/dist` на любой статический хостинг с HTTPS.
+3. **Бот-лаунчер** — в корне `.env`: `BOT_TOKEN`, `MINIAPP_URL=https://адрес-фронта`. Запуск: `pip install -r requirements-launcher.txt`, `python telegram_launcher_bot.py`.
 
-1. **Backend** — задеплой на VPS/Amvera/Railway. Задай `BOT_TOKEN`, при необходимости `DATA_DIR` для постоянной БД. Команда запуска: `uvicorn app.main:app --host 0.0.0.0 --port 8000` (из папки `backend`).
-2. **Frontend** — в `frontend/.env` укажи `VITE_API_URL=https://твой-url-backend`, выполни `npm run build`, залей содержимое `frontend/dist` на Vercel/GitHub Pages (HTTPS).
-3. **Бот** — в проекте бота настрой Menu Button с URL твоего фронта. Пользователь нажимает «Открыть приложение» → открывается Mini App.
+**Один процесс (бэкенд + бот):** из корня `pip install -r backend/requirements.txt -r requirements-launcher.txt`, затем `python run_all.py` — бэкенд слушает порт из `PORT` (по умолчанию 80), бот работает в том же процессе.
 
 ---
 
@@ -102,7 +102,11 @@ bunker-miniapp/
 │   ├── PLAN_TG_MINIAPP.md
 │   ├── PROMPT_NEW_PROJECT_MINIAPP.md
 │   ├── VARIANTY_VYBORA.md
-│   └── DEPLOY.md
+│   └── LOCAL_TEST.md
+├── run_all.py         # бэкенд + бот-лаунчер в одном процессе
+├── telegram_launcher_bot.py
+├── requirements-launcher.txt
+├── DEPLOY.md
 └── README.md
 ```
 
@@ -113,4 +117,4 @@ bunker-miniapp/
 - [План разработки](docs/PLAN_TG_MINIAPP.md)
 - [ТЗ и контекст](docs/PROMPT_NEW_PROJECT_MINIAPP.md)
 - [Варианты выбора (стек, архитектура)](docs/VARIANTY_VYBORA.md)
-- [Деплой на отдельный сервер](docs/DEPLOY.md)
+- [Деплой](DEPLOY.md)
