@@ -23,7 +23,27 @@ def run_backend():
     uvicorn.run("app.main:app", host="0.0.0.0", port=port, log_level="info")
 
 
+def _ensure_initial_db():
+    """Если рабочей БД нет, копируем backend/scripts/bunker_initial.db (для Railway и т.п.)."""
+    root = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.join(root, "backend")
+    initial = os.path.join(backend_dir, "scripts", "bunker_initial.db")
+    if not os.path.isfile(initial):
+        return
+    data_dir = os.getenv("DATA_DIR", "").strip()
+    if data_dir and os.path.isdir(data_dir):
+        target = os.path.join(data_dir, "bunker.db")
+    else:
+        target = os.path.join(backend_dir, "bunker.db")
+    if os.path.isfile(target):
+        return
+    import shutil
+    shutil.copy2(initial, target)
+    print("[run_all] Loaded initial DB from backend/scripts/bunker_initial.db", flush=True)
+
+
 def main():
+    _ensure_initial_db()
     # Запускаем бэкенд в фоновом потоке
     t = threading.Thread(target=run_backend, daemon=True)
     t.start()
