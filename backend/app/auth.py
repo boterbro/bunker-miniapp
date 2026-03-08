@@ -30,8 +30,9 @@ def validate_init_data(init_data: str) -> bool:
             return False
         data_check = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
         secret = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
-        computed = hmac.new(secret, data_check.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(computed, hash_val):
+        computed = hmac.new(secret, data_check.encode(), hashlib.sha256).hexdigest().lower()
+        hash_val_lower = hash_val.strip().lower()
+        if not hmac.compare_digest(computed, hash_val_lower):
             log.warning("auth: подпись initData не совпала (проверь BOT_TOKEN в backend/.env)")
             return False
         return True

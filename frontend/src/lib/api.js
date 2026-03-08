@@ -19,11 +19,6 @@ if (import.meta.env.PROD && API_BASE.startsWith('http://localhost')) {
   console.warn('[API] Сборка использует localhost. Задайте VITE_API_URL в Vercel и сделайте Redeploy.')
 }
 
-/** Для отладки: какой URL использует эта сборка (видно в Настройках). */
-export function getApiBase() {
-  return API_BASE
-}
-
 function getInitData() {
   if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
     return window.Telegram.WebApp.initData
