@@ -16,6 +16,9 @@ DB_PATH = os.getenv("DB_PATH") or os.path.join(DATA_DIR, "bunker.db")
 
 # Telegram user_id админов (через запятую). Только они видят админ-панель.
 # В .env: ADMIN_USER_IDS=123456789  или  ADMIN_USER_IDS=111,222,333  (без кавычек)
+# Секрет для однократной загрузки БД через API (задай в .env, затем вызови POST /api/admin/upload-merge-db с заголовком X-DB-Secret).
+UPLOAD_DB_SECRET = os.getenv("UPLOAD_DB_SECRET", "").strip().strip('"').strip("'")
+
 ADMIN_USER_IDS: set[int] = set()
 _raw = os.getenv("ADMIN_USER_IDS", "").strip().strip('"').strip("'")
 if _raw:

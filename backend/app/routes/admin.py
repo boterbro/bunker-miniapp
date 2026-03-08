@@ -1,8 +1,11 @@
 """API админ-панели: только для user_id из ADMIN_USER_IDS."""
 import os
-from fastapi import APIRouter, Depends, HTTPException
+import subprocess
+import sys
+from fastapi import APIRouter, Depends, HTTPException, Header, UploadFile, File
 from pydantic import BaseModel
 
+from config import DB_PATH, DATA_DIR, UPLOAD_DB_SECRET
 from database.db import db
 from app.deps import get_user_id, require_admin
 from app.telegram_send import send_telegram_message
@@ -138,3 +141,42 @@ def admin_update_player(target_user_id: int, body: AdminUpdatePlayerBody, _: int
         "hunger": player.get("hunger", 10),
         "thirst": player.get("thirst", 10),
     }
+
+
+@router.post("/upload-merge-db")
+async def upload_merge_db(
+    x_db_secret: str | None = Header(None, alias="X-DB-Secret"),
+    file: UploadFile = File(...),
+):
+    """Загрузить файл БД (bunker_5.db), сохранить и слить с текущей. Требуется заголовок X-DB-Secret = UPLOAD_DB_SECRET из .env."""
+    if not UPLOAD_DB_SECRET or x_db_secret != UPLOAD_DB_SECRET:
+        raise HTTPException(status_code=403, detail="Invalid or missing X-DB-Secret")
+    out_path = os.path.join(DATA_DIR, "bunker_5.db")
+    backup_path = os.path.join(DATA_DIR, "bunker.db.bak")
+    try:
+        content = await file.read()
+        if len(content) < 100:
+            raise HTTPException(status_code=400, detail="File too small to be a valid DB")
+        with open(out_path, "wb") as f:
+            f.write(content)
+        if os.path.isfile(DB_PATH):
+            import shutil
+            shutil.copy2(DB_PATH, backup_path)
+        backend_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        script = os.path.join(backend_dir, "scripts", "merge_db.py")
+        if not os.path.isfile(script):
+            raise HTTPException(status_code=500, detail="merge_db.py not found")
+        proc = subprocess.run(
+            [sys.executable, script, DB_PATH, out_path],
+            cwd=backend_dir,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        if proc.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"Merge failed: {proc.stderr or proc.stdout}")
+        return {"ok": True, "message": "DB merged. Restart bunker: sudo systemctl restart bunker"}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
