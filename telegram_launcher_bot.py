@@ -25,7 +25,7 @@ async def main():
 
     from aiogram import Bot, Dispatcher
     from aiogram.filters import CommandStart
-    from aiogram.types import Message, InlineKeyboardMarkup, InlineKeyboardButton, MenuButtonWebApp, WebAppInfo
+    from aiogram.types import Message, MenuButtonWebApp, WebAppInfo
 
     bot = Bot(token=TOKEN)
     dp = Dispatcher()
@@ -39,11 +39,7 @@ async def main():
     @dp.message(CommandStart())
     async def cmd_start(message: Message):
         if MINIAPP_URL:
-            text = "Открой мини-приложение (задачи, календарь, матрица):"
-            kb = InlineKeyboardMarkup(inline_keyboard=[
-                [InlineKeyboardButton(text="Открыть приложение", web_app=WebAppInfo(url=MINIAPP_URL))],
-            ])
-            await message.answer(text, reply_markup=kb)
+            await message.answer("Приложение открывается по кнопке меню слева от поля ввода.")
         else:
             await message.answer("MINIAPP_URL пока не задан. Запусти run_telegram_ngrok.ps1 — он подставит URL.")
 
