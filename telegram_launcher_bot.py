@@ -30,7 +30,7 @@ async def main():
 
     from aiogram import Bot, Dispatcher
     from aiogram.filters import CommandStart
-    from aiogram.types import Message, MenuButtonWebApp, WebAppInfo
+    from aiogram.types import Message, MenuButtonWebApp, WebAppInfo, ReplyKeyboardRemove
 
     bot = Bot(token=TOKEN)
     dp = Dispatcher()
@@ -41,13 +41,15 @@ async def main():
         )
         log.info("Кнопка меню: %s", MINIAPP_URL)
 
+    # Убираем постоянную клавиатуру (панель у поля ввода), оставшуюся от старого бота
+    _remove_keyboard = ReplyKeyboardRemove(remove_keyboard=True)
+
     @dp.message(CommandStart())
     async def cmd_start(message: Message):
-        # Только текст, без кнопок. Старые сообщения в чате с кнопкой не исчезнут — это норма.
         if MINIAPP_URL:
-            await message.answer("Приложение открывается по кнопке меню слева от поля ввода.", reply_markup=None)
+            await message.answer("Приложение открывается по кнопке меню слева от поля ввода.", reply_markup=_remove_keyboard)
         else:
-            await message.answer("Привет! Приложение настраивается, скоро здесь появится кнопка «Открыть».", reply_markup=None)
+            await message.answer("Привет! Приложение настраивается, скоро здесь появится кнопка «Открыть».", reply_markup=_remove_keyboard)
 
     log.info("Бот для запуска мини-приложения запущен.")
     await dp.start_polling(bot)
