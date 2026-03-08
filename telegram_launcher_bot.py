@@ -32,7 +32,7 @@ async def main():
 
     if MINIAPP_URL:
         await bot.set_chat_menu_button(
-            menu_button=MenuButtonWebApp(text="Открыть приложение", web_app=WebAppInfo(url=MINIAPP_URL))
+            menu_button=MenuButtonWebApp(text="Открыть", web_app=WebAppInfo(url=MINIAPP_URL))
         )
         log.info("Кнопка меню: %s", MINIAPP_URL)
 
