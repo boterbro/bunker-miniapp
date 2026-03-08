@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { getProfile, updateProfile, getOverdueTasks, getAdminStatus } from '../lib/api'
+import { getProfile, updateProfile, getOverdueTasks, getAdminStatus, getApiBase } from '../lib/api'
 import { TIMEZONE_OPTIONS } from '../lib/timezone'
 
 export default function Settings() {
@@ -82,6 +82,9 @@ export default function Settings() {
 
       <div className="card">
         <h3 style={{ marginTop: 0 }}>Настройки</h3>
+        <p style={{ fontSize: 12, color: 'var(--tg-theme-hint-color)', marginTop: 8, wordBreak: 'break-all' }}>
+          API: {getApiBase()}
+        </p>
         {editing === 'timezone' ? (
           <div>
             <label style={{ display: 'block', marginBottom: 8 }}>
