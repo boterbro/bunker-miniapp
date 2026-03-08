@@ -19,6 +19,7 @@ const ONBOARDING_SLIDES = [
 export default function App() {
   const [onboardingSeen, setOnboardingSeen] = useState(null)
   const [onboardingSlide, setOnboardingSlide] = useState(0)
+  const [onboardingDontShowAgain, setOnboardingDontShowAgain] = useState(false)
 
   useEffect(() => {
     initTelegram()
@@ -34,7 +35,9 @@ export default function App() {
 
   function closeOnboarding() {
     try {
-      localStorage.setItem(ONBOARDING_KEY, '1')
+      if (onboardingDontShowAgain) {
+        localStorage.setItem(ONBOARDING_KEY, '1')
+      }
     } catch {}
     setOnboardingSeen(true)
   }
@@ -81,6 +84,17 @@ export default function App() {
       {showOnboarding && (
         <div className="onboarding-overlay" role="dialog" aria-label="Вводный экран">
           <div className="onboarding-card">
+            <div className="onboarding-row">
+              <label className="onboarding-dont-show">
+                <input
+                  type="checkbox"
+                  checked={onboardingDontShowAgain}
+                  onChange={(e) => setOnboardingDontShowAgain(e.target.checked)}
+                  aria-label="Не показывать снова"
+                />
+                <span>Не показывать снова</span>
+              </label>
+            </div>
             <p className="onboarding-text">{ONBOARDING_SLIDES[onboardingSlide].text}</p>
             <div className="onboarding-actions">
               <button type="button" className="onboarding-next" onClick={nextOnboarding}>

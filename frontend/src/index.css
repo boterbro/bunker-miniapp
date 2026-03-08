@@ -2306,6 +2306,26 @@ input, select {
   max-width: 320px;
   width: 100%;
 }
+.onboarding-row {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 16px;
+}
+.onboarding-dont-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary, #888);
+  cursor: pointer;
+  user-select: none;
+}
+.onboarding-dont-show input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--progress-fill);
+  cursor: pointer;
+}
 .onboarding-text {
   margin: 0 0 20px;
   font-size: 15px;
