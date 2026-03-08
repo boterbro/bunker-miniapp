@@ -1,8 +1,11 @@
 """Зависимости FastAPI: получение user_id из проверенного initData."""
+import logging
 from fastapi import Depends, Header, HTTPException
 
 from app.auth import get_user_id_from_init_data
 from config import ADMIN_USER_IDS
+
+log = logging.getLogger(__name__)
 
 
 def get_telegram_init_data(
@@ -17,9 +20,11 @@ def get_user_id(
 ) -> int:
     """Требует заголовок X-Telegram-Init-Data с initData; возвращает user_id или 401."""
     if not x_telegram_init_data:
+        log.warning("401: заголовок X-Telegram-Init-Data отсутствует")
         raise HTTPException(status_code=401, detail="Missing X-Telegram-Init-Data")
     user_id = get_user_id_from_init_data(x_telegram_init_data)
     if user_id is None:
+        log.warning("401: initData не прошёл проверку (неверная подпись или токен)")
         raise HTTPException(status_code=401, detail="Invalid init data")
     return user_id
 

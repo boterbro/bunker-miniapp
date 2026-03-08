@@ -9,7 +9,9 @@ import os
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Загружаем .env из корня проекта (рядом с run_all.py), чтобы работало при запуске через systemd
+_root = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(_root, ".env"))
 
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
 MINIAPP_URL = os.getenv("MINIAPP_URL", "").strip()
@@ -38,10 +40,11 @@ async def main():
 
     @dp.message(CommandStart())
     async def cmd_start(message: Message):
+        # Только текст, без кнопок. Старые сообщения в чате с кнопкой не исчезнут — это норма.
         if MINIAPP_URL:
-            await message.answer("Приложение открывается по кнопке меню слева от поля ввода.")
+            await message.answer("Приложение открывается по кнопке меню слева от поля ввода.", reply_markup=None)
         else:
-            await message.answer("Привет! Приложение настраивается, скоро здесь появится кнопка «Открыть».")
+            await message.answer("Привет! Приложение настраивается, скоро здесь появится кнопка «Открыть».", reply_markup=None)
 
     log.info("Бот для запуска мини-приложения запущен.")
     await dp.start_polling(bot)

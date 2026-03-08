@@ -5,9 +5,12 @@
 import hashlib
 import hmac
 import json
+import logging
 from urllib.parse import parse_qsl
 
 from config import TOKEN
+
+log = logging.getLogger(__name__)
 
 
 def validate_init_data(init_data: str) -> bool:
@@ -16,17 +19,24 @@ def validate_init_data(init_data: str) -> bool:
     https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
     """
     if not init_data or not TOKEN:
+        if not TOKEN:
+            log.warning("auth: BOT_TOKEN не задан в config")
         return False
     try:
         params = dict(parse_qsl(init_data))
         hash_val = params.pop("hash", None)
         if not hash_val:
+            log.warning("auth: в initData нет hash")
             return False
         data_check = "\n".join(f"{k}={v}" for k, v in sorted(params.items()))
         secret = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
         computed = hmac.new(secret, data_check.encode(), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(computed, hash_val)
-    except Exception:
+        if not hmac.compare_digest(computed, hash_val):
+            log.warning("auth: подпись initData не совпала (проверь BOT_TOKEN в backend/.env)")
+            return False
+        return True
+    except Exception as e:
+        log.warning("auth: ошибка проверки initData: %s", e)
         return False
 
 
