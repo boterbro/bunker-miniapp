@@ -41,7 +41,7 @@ async def main():
         if MINIAPP_URL:
             await message.answer("Приложение открывается по кнопке меню слева от поля ввода.")
         else:
-            await message.answer("MINIAPP_URL пока не задан. Запусти run_telegram_ngrok.ps1 — он подставит URL.")
+            await message.answer("Привет! Приложение настраивается, скоро здесь появится кнопка «Открыть».")
 
     log.info("Бот для запуска мини-приложения запущен.")
     await dp.start_polling(bot)
