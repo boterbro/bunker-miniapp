@@ -14,6 +14,10 @@ const API_BASE = (() => {
   if (/^https?:\/\//i.test(s)) return s
   return `https://${s}`
 })()
+// В прод-сборке с Vercel: если видишь localhost — VITE_API_URL не задан при сборке
+if (import.meta.env.PROD && API_BASE.startsWith('http://localhost')) {
+  console.warn('[API] Сборка использует localhost. Задайте VITE_API_URL в Vercel и сделайте Redeploy.')
+}
 
 function getInitData() {
   if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
@@ -37,8 +41,9 @@ export async function api(path, options = {}) {
   } catch (e) {
     const raw = e.message || ''
     const isNetwork = /failed to fetch|network|load failed/i.test(raw) || e.name === 'TypeError'
+    const hint = `Запросы идут на: ${API_BASE}. Если тут localhost — в Vercel задайте VITE_API_URL=https://ваш-бэкенд.railway.app (без слэша) и сделайте Redeploy.`
     const netMsg = isNetwork
-      ? 'Не удалось подключиться к серверу. Проверьте: 1) Бэкенд запущен (Railway или localhost:8000), 2) В настройках сборки фронта задан VITE_API_URL на ваш API, 3) Открываете мини-апп из Telegram.'
+      ? `Не удалось подключиться к серверу. ${hint} И открывайте мини-апп из Telegram.`
       : (raw || 'Сеть недоступна')
     console.error('[API] fetch failed:', e)
     throw new Error(netMsg)
