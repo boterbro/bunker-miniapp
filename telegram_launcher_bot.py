@@ -9,7 +9,7 @@ import os
 
 from dotenv import load_dotenv
 
-# Загружаем .env из корня проекта (рядом с run_all.py), чтобы работало при запуске через systemd
+# Загружаем .env из корня проекта; systemd тоже подставляет EnvironmentFile из bunker.service
 _root = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(_root, ".env"))
 
@@ -18,6 +18,9 @@ MINIAPP_URL = os.getenv("MINIAPP_URL", "").strip()
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
+
+if not MINIAPP_URL:
+    log.warning("MINIAPP_URL пустой — задай в /root/bunker-miniapp/.env и перезапусти сервис (systemctl restart bunker)")
 
 
 async def main():

@@ -6,6 +6,7 @@ After=network.target nginx.service
 Type=simple
 User=root
 WorkingDirectory=/root/bunker-miniapp
+EnvironmentFile=-/root/bunker-miniapp/.env
 ExecStart=/root/bunker-miniapp/scripts/start_bunker.sh
 Restart=always
 RestartSec=10
