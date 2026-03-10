@@ -214,7 +214,8 @@ input, select {
 .tasks-content .add-task-wrap .add-task-btn { margin: 0; }
 .tasks-content .add-task-wrap .add-task-btn + .add-task-btn { margin-top: 0; }
 
-.calendar-island { padding: 14px; overflow: hidden; }
+.calendar-island { padding: 14px; overflow: hidden; transition: opacity 0.3s ease; }
+.calendar-island.calendar-animating { opacity: 0.6; }
 .calendar-month-row {
   display: flex;
   justify-content: center;
@@ -431,8 +432,10 @@ input, select {
 .task-checkbox-wrap { display: flex; align-items: center; }
 .task-circle-hit {
   flex-shrink: 0;
-  padding: 10px;
-  margin: -10px 0 -10px -10px;
+  padding: 14px;
+  margin: -14px 0 -14px -14px;
+  min-width: 44px;
+  min-height: 44px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1460,6 +1463,9 @@ input, select {
 }
 .character-header-history-btn:hover { color: var(--text); }
 .character-header-history-btn:focus { outline: none; }
+.character-header-btn-white { color: #fff !important; }
+.character-header-btn-white .character-history-icon,
+.character-header-btn-white .character-achievements-icon { color: #fff; }
 .character-history-icon {
   width: 24px;
   height: 24px;
@@ -1755,6 +1761,23 @@ input, select {
 .character-event-result {
   margin: 12px;
 }
+.character-event-result-with-close {
+  position: relative;
+  padding-top: 36px;
+}
+.character-event-close-x {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px;
+  cursor: pointer;
+}
+.character-event-close-x:hover { color: var(--text); }
 .character-event-died .character-event-title { color: var(--overdue); }
 .character-event-title { font-size: 15px; margin: 0 0 8px; }
 .character-event-text { margin: 0 0 12px; font-size: 14px; color: var(--text-muted); }

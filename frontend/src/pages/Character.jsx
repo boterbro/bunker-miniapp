@@ -398,7 +398,7 @@ export default function Character() {
         <div className="character-header-buttons">
           <button
             type="button"
-            className="character-header-history-btn"
+            className="character-header-history-btn character-header-btn-white"
             onClick={() => setShowHistory(true)}
             aria-label="История"
           >
@@ -410,7 +410,7 @@ export default function Character() {
           </button>
           <button
             type="button"
-            className="character-header-history-btn"
+            className="character-header-history-btn character-header-btn-white"
             onClick={() => setShowAchievements(true)}
             aria-label="Достижения"
           >
@@ -536,7 +536,15 @@ export default function Character() {
       )}
 
       {eventResult && (
-        <div className={`card island character-event-result ${eventResult.died ? 'character-event-died' : ''}`}>
+        <div className={`card island character-event-result character-event-result-with-close ${eventResult.died ? 'character-event-died' : ''}`}>
+          <button
+            type="button"
+            className="character-event-close-x"
+            onClick={() => setEventResult(null)}
+            aria-label="Закрыть"
+          >
+            ✕
+          </button>
           <h4 className="character-event-title">
             {eventResult.event?.name}
             {eventResult.died && ' — Смерть и воскрешение'}
@@ -547,7 +555,6 @@ export default function Character() {
               Последствия: {formatConsequences(eventResult.consequences)}
             </p>
           )}
-          <button type="button" className="character-btn character-btn-secondary" onClick={() => setEventResult(null)}>Закрыть</button>
         </div>
       )}
 

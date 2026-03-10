@@ -96,6 +96,10 @@ function tasksCacheKey(params) {
   return 'tasks_all'
 }
 
+export function getTaskCategories() {
+  return api('/api/tasks/categories')
+}
+
 export async function getTasks(params = {}) {
   const q = new URLSearchParams(params).toString()
   const path = `/api/tasks${q ? `?${q}` : ''}`

@@ -33,6 +33,14 @@ class UpdateTaskBody(BaseModel):
     is_important: bool | None = None
 
 
+@router.get("/categories")
+def list_categories(user_id: int = Depends(get_user_id)):
+    """Список уникальных категорий пользователя (из всех задач)."""
+    tasks = db.get_tasks_for_user(user_id)
+    categories = sorted({t.get("category") or "" for t in tasks if t.get("category")})
+    return {"categories": categories}
+
+
 @router.get("")
 def list_tasks(
     user_id: int = Depends(get_user_id),

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import {
   getTasks,
   getTasksStats,
+  getTaskCategories,
   createTask,
   completeTask,
   updateTask,
@@ -158,10 +159,13 @@ export default function Tasks() {
   const [taskToDeleteForConfirm, setTaskToDeleteForConfirm] = useState(null)
   const [showMatrix, setShowMatrix] = useState(false)
   const [allTasks, setAllTasks] = useState([])
+  const [matrixCategoryFilter, setMatrixCategoryFilter] = useState('')
+  const [matrixCategories, setMatrixCategories] = useState([])
   const [swipeDir, setSwipeDir] = useState(null)
   const [showCoinsCelebration, setShowCoinsCelebration] = useState(false)
   const [dailyBonusAwarded, setDailyBonusAwarded] = useState(false)
   const [calendarDragX, setCalendarDragX] = useState(0)
+  const [calendarAnimating, setCalendarAnimating] = useState(false)
   const [dataFromCache, setDataFromCache] = useState(false)
   const calendarTouchStart = useRef({ x: 0, y: 0 })
   const calendarDragStarted = useRef(false)
@@ -263,7 +267,10 @@ export default function Tasks() {
   }, [])
 
   useEffect(() => {
-    if (showMatrix) loadAllTasks()
+    if (showMatrix) {
+      loadAllTasks()
+      getTaskCategories().then((r) => setMatrixCategories(r.categories || [])).catch(() => setMatrixCategories([]))
+    }
   }, [showMatrix])
 
   function getOverdueByDate() {
@@ -284,12 +291,16 @@ export default function Tasks() {
     return formatDateKey(d)
   })()
 
+  const matrixFiltered = matrixCategoryFilter
+    ? allTasks.filter((t) => (t.category || '') === matrixCategoryFilter)
+    : allTasks
+
   const matrix = (() => {
     const urgent = []
     const notUrgent = []
     const overdue = []
     const completed = []
-    allTasks.forEach((t) => {
+    matrixFiltered.forEach((t) => {
       if (t.status === 'completed') {
         completed.push(t)
         return
@@ -360,6 +371,28 @@ export default function Tasks() {
       if (i === prev.length - 1 && value.trim() !== '') n.push('')
       return n
     })
+  }
+
+  function handleSubtaskKeyDown(e, i) {
+    if (e.key !== 'Enter') return
+    e.preventDefault()
+    const input = e.target
+    const start = input.selectionStart ?? input.value.length
+    const end = input.selectionEnd ?? input.value.length
+    const pos = Math.min(start, end)
+    const text = newSubtasks[i] ?? ''
+    const before = text.slice(0, pos)
+    const after = text.slice(Math.max(pos, start, end))
+    setNewSubtasks((prev) => {
+      const n = [...prev]
+      n[i] = before
+      n.splice(i + 1, 0, after)
+      return n
+    })
+    setTimeout(() => {
+      const next = document.querySelector(`[data-subtask-idx="${i + 1}"]`)
+      if (next) next.focus()
+    }, 0)
   }
 
   function setSubtaskAt(i, val) {
@@ -509,6 +542,15 @@ export default function Tasks() {
     d.setMonth(d.getMonth() + monthOffset + 1)
     return d
   })()
+  function goToToday() {
+    const today = todayKey()
+    if (selectedDate === today && monthOffset === 0) return
+    setCalendarAnimating(true)
+    setMonthOffset(0)
+    setSelectedDate(today)
+    setTimeout(() => setCalendarAnimating(false), 400)
+  }
+
   const calendarViewportRef = useRef(null)
   const [calendarPageWidth, setCalendarPageWidth] = useState(320)
   const [calendarSnapTarget, setCalendarSnapTarget] = useState(null)
@@ -596,9 +638,15 @@ export default function Tasks() {
         <button type="button" onClick={() => setMonthOffset((o) => o - 1)} className="header-month-btn" aria-label="Предыдущий месяц">
           &lt;
         </button>
-        <div className="card island header-date-island">
+        <button
+          type="button"
+          className="card island header-date-island header-date-clickable"
+          onClick={goToToday}
+          style={{ background: 'var(--island)', border: '1px solid var(--border)', cursor: 'pointer', font: 'inherit', color: 'inherit' }}
+          aria-label="Перейти к сегодня"
+        >
           <span className="header-date">{formatDisplayDate(selectedDateObj, isToday)}</span>
-        </div>
+        </button>
         <button type="button" onClick={() => setMonthOffset((o) => o + 1)} className="header-month-btn" aria-label="Следующий месяц">
           &gt;
         </button>
@@ -606,7 +654,7 @@ export default function Tasks() {
 
       <div className="tasks-content">
       <div
-        className="card island calendar-island calendar-swipe"
+        className={`card island calendar-island calendar-swipe${calendarAnimating ? ' calendar-animating' : ''}`}
         onTouchStart={(e) => {
           const t = e.changedTouches[0]
           if (t) {
@@ -804,7 +852,13 @@ export default function Tasks() {
           </>
         ) : (
           <ul className="task-list">
-            {tasks.map((t, i) => (
+            {[...tasks]
+              .sort((a, b) => {
+                if (a.status === 'completed' && b.status !== 'completed') return 1
+                if (a.status !== 'completed' && b.status === 'completed') return -1
+                return 0
+              })
+              .map((t, i) => (
               <li
                 key={t.id}
                 className="task-item"
@@ -1129,15 +1183,17 @@ export default function Tasks() {
                 ))}
               </div>
             )}
-            <div className="add-task-subtasks-label">Подпункты</div>
+            <div className="add-task-subtasks-label">Подпункты (Enter — новый подпункт)</div>
             {newSubtasks.map((val, i) => (
               <div key={i} className="add-task-row add-task-row-subtask">
                 <input
                   ref={i === newSubtasks.length - 1 ? lastSubtaskInputRef : null}
+                  data-subtask-idx={i}
                   type="text"
                   placeholder={i === newSubtasks.length - 1 ? 'Добавить подпункт' : 'Подпункт'}
                   value={val}
                   onChange={(e) => handleSubtaskChange(i, e.target.value)}
+                  onKeyDown={(e) => handleSubtaskKeyDown(e, i)}
                   className="add-task-subtask-input"
                 />
               </div>
@@ -1162,12 +1218,27 @@ export default function Tasks() {
       )}
 
       {showMatrix && (
-        <div className="modal-overlay matrix-modal-overlay" onClick={() => setShowMatrix(false)}>
+        <div className="modal-overlay matrix-modal-overlay" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>
           <div className="card island matrix-modal-content" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <h3 className="modal-title" style={{ margin: 0 }}>Матрица задач</h3>
-              <button type="button" className="modal-cancel" onClick={() => setShowMatrix(false)}>Закрыть</button>
+              <button type="button" className="modal-cancel" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>Закрыть</button>
             </div>
+            {matrixCategories.length > 0 && (
+              <div className="matrix-filter-row" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
+                <select
+                  value={matrixCategoryFilter}
+                  onChange={(e) => setMatrixCategoryFilter(e.target.value)}
+                  style={{ flex: 1, minWidth: 120 }}
+                >
+                  <option value="">Все</option>
+                  {matrixCategories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="matrix-grid">
               <div className="matrix-quadrant">
                 <div className="matrix-quadrant-title">Срочно и важно</div>
