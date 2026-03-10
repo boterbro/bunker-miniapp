@@ -87,29 +87,6 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categ
           <button type="button" className="task-detail-close" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
         <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
-        <div className="task-detail-category-row">
-          <label className="task-detail-category-label">Категория:</label>
-          <input
-            type="text"
-            list="task-detail-categories"
-            value={editCategory}
-            onChange={(e) => setEditCategory(e.target.value)}
-            onBlur={(e) => {
-              const v = (e.target.value || '').trim()
-              if (v !== (task.category || '')) {
-                setEditCategory(v)
-                updateTask(task.id, { category: v }).then(() => onTaskUpdate?.({ ...task, category: v })).catch((err) => alert(err.message))
-              }
-            }}
-            placeholder="—"
-            className="task-detail-category-input"
-          />
-          <datalist id="task-detail-categories">
-            {(categories || []).map((c) => (
-              <option key={c} value={c} />
-            ))}
-          </datalist>
-        </div>
         <div className="task-detail-modal-body">
         {loading ? <p className="text-muted task-detail-loading">Загрузка...</p> : (
           <ul className="subtask-list subtask-list-mini">
@@ -149,6 +126,28 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categ
             onChange={(e) => setNewTitle(e.target.value)}
           />
         </form>
+        <div className="add-subtask-row add-subtask-row-mini task-detail-category-row">
+          <input
+            type="text"
+            list="task-detail-categories"
+            className="add-subtask-input input-strip"
+            placeholder="Добавить/изменить категорию"
+            value={editCategory}
+            onChange={(e) => setEditCategory(e.target.value)}
+            onBlur={(e) => {
+              const v = (e.target.value || '').trim()
+              if (v !== (task.category || '')) {
+                setEditCategory(v)
+                updateTask(task.id, { category: v }).then(() => onTaskUpdate?.({ ...task, category: v })).catch((err) => alert(err.message))
+              }
+            }}
+          />
+          <datalist id="task-detail-categories">
+            {(categories || []).map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </div>
         <div className="task-detail-actions">
           {task.status === 'active' && (
             <button type="button" className="modal-submit" onClick={() => { onComplete(task.id); onClose(); }}>
@@ -201,6 +200,7 @@ export default function Tasks() {
   const recurringDragStartedRef = useRef(false)
   const [recurringPickerPageWidth, setRecurringPickerPageWidth] = useState(280)
   const categoryInputRef = useRef(null)
+  const subtaskValuesRef = useRef({})
   const [detailTask, setDetailTask] = useState(null)
   const [taskToDeleteForConfirm, setTaskToDeleteForConfirm] = useState(null)
   const [showMatrix, setShowMatrix] = useState(false)
@@ -222,13 +222,12 @@ export default function Tasks() {
   const taskIslandDragStarted = useRef(false)
   const taskIslandSnapDirectionRef = useRef(null)
   const taskIslandViewportRef = useRef(null)
+  const taskIslandSwipeRef = useRef(null)
   const [taskIslandPageWidth, setTaskIslandPageWidth] = useState(320)
   const [tasksForSwipe, setTasksForSwipe] = useState({ prev: [], current: [], next: [] })
 
   const selectedDateObj = new Date(selectedDate + 'T12:00:00')
   const isToday = selectedDate === todayKey()
-
-  useEffect(() => { loadTasks() }, [selectedDate])
 
   const prevDateKey = (() => {
     const d = new Date(selectedDate + 'T12:00:00')
@@ -245,13 +244,16 @@ export default function Tasks() {
     getTasks({ date_from: prevDateKey, date_to: nextDateKey })
       .then((r) => {
         const list = r.tasks || []
+        const current = list.filter((t) => t.deadline === selectedDate)
+        setTasks(current)
         setTasksForSwipe({
           prev: list.filter((t) => t.deadline === prevDateKey),
-          current: list.filter((t) => t.deadline === selectedDate),
+          current,
           next: list.filter((t) => t.deadline === nextDateKey),
         })
       })
-      .catch(() => setTasksForSwipe({ prev: [], current: [], next: [] }))
+      .catch(() => { setTasks([]); setTasksForSwipe({ prev: [], current: [], next: [] }) })
+      .finally(() => setLoading(false))
   }, [selectedDate, prevDateKey, nextDateKey])
 
   useEffect(() => {
@@ -265,10 +267,26 @@ export default function Tasks() {
   }, [])
 
   useEffect(() => {
+    const el = taskIslandSwipeRef.current
+    if (!el) return
+    const handleTouchMove = (e) => {
+      if (taskIslandDragStarted.current) e.preventDefault()
+    }
+    el.addEventListener('touchmove', handleTouchMove, { passive: false })
+    return () => el.removeEventListener('touchmove', handleTouchMove)
+  }, [])
+
+  useEffect(() => {
     if (taskIslandSnapTarget === null) return
     const t = setTimeout(() => {
-      if (taskIslandSnapDirectionRef.current === 'next') setSelectedDate(nextDateKey)
-      if (taskIslandSnapDirectionRef.current === 'prev') setSelectedDate(prevDateKey)
+      const dir = taskIslandSnapDirectionRef.current
+      if (dir === 'next') {
+        setTasksForSwipe((prev) => ({ prev: prev.current, current: prev.next, next: [] }))
+        setSelectedDate(nextDateKey)
+      } else if (dir === 'prev') {
+        setTasksForSwipe((prev) => ({ prev: [], current: prev.prev, next: prev.current }))
+        setSelectedDate(prevDateKey)
+      }
       setTaskIslandSnapTarget(null)
       taskIslandSnapDirectionRef.current = null
     }, 260)
@@ -309,10 +327,13 @@ export default function Tasks() {
     setLoading(true)
     try {
       const res = await getTasks({ deadline: selectedDate })
-      setTasks(res.tasks || [])
+      const list = res.tasks || []
+      setTasks(list)
+      setTasksForSwipe((prev) => ({ ...prev, current: list }))
       setDataFromCache(!!res.fromCache)
     } catch {
       setTasks([])
+      setTasksForSwipe((prev) => ({ ...prev, current: [] }))
       setDataFromCache(false)
     } finally {
       setLoading(false)
@@ -490,6 +511,7 @@ export default function Tasks() {
   }
 
   function handleSubtaskChange(i, value) {
+    subtaskValuesRef.current[i] = value
     setNewSubtasks((prev) => {
       const n = [...prev]
       n[i] = value
@@ -503,9 +525,11 @@ export default function Tasks() {
     e.preventDefault()
     const input = e.target
     const pos = input.selectionEnd ?? input.selectionStart ?? input.value.length
-    const text = (input && input.value) ?? newSubtasks[i] ?? ''
+    const text = (input?.value ?? subtaskValuesRef.current?.[i] ?? newSubtasks[i] ?? '') + ''
     const before = text.slice(0, pos)
     const after = text.slice(pos)
+    subtaskValuesRef.current[i] = before
+    subtaskValuesRef.current[i + 1] = after
     setNewSubtasks((prev) => {
       const n = [...prev]
       n[i] = before
@@ -970,6 +994,7 @@ export default function Tasks() {
       </div>
 
       <div
+        ref={taskIslandSwipeRef}
         className="card island task-island-swipe"
         onTouchStart={(e) => {
           const t = e.changedTouches[0]
@@ -1023,7 +1048,7 @@ export default function Tasks() {
             }}
           >
             {[prevDateKey, selectedDate, nextDateKey].map((dateKey, pageIdx) => {
-              const pageTasks = pageIdx === 0 ? tasksForSwipe.prev : pageIdx === 1 ? tasks : tasksForSwipe.next
+              const pageTasks = pageIdx === 0 ? tasksForSwipe.prev : pageIdx === 1 ? tasksForSwipe.current : tasksForSwipe.next
               const isEmpty = pageTasks.length === 0
               const d = new Date(dateKey + 'T12:00:00')
               const isPageToday = dateKey === todayKey()
@@ -1110,6 +1135,7 @@ export default function Tasks() {
           setPickerMonthOffset(0);
           setNewTitle('');
           setNewCategory('');
+          subtaskValuesRef.current = {};
           setNewSubtasks(['']);
           setRecurringEnabled(false);
           setRecurringDates([]);

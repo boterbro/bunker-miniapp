@@ -663,9 +663,8 @@ input, select {
 .task-detail-overlay .modal-content { max-height: 70vh; display: flex; flex-direction: column; }
 .task-detail-modal-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .task-detail-modal-scroll { max-height: 70vh; }
-.task-detail-category-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.task-detail-category-label { font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
-.task-detail-category-input { flex: 1; padding: 8px 0; border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-size: 14px; }
+.task-detail-category-row { margin-top: 8px; }
+.task-detail-category-row .add-subtask-input { margin-bottom: 0; }
 .task-detail-modal-head {
   display: flex;
   justify-content: space-between;
