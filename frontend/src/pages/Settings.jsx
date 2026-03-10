@@ -123,6 +123,21 @@ export default function Settings() {
         </Link>
       </div>
 
+      {typeof window !== 'undefined' && window.Telegram?.WebApp?.addToHomeScreen && (
+      <div className="card">
+        <button
+          type="button"
+          onClick={() => window.Telegram?.WebApp?.addToHomeScreen?.()}
+          style={{ width: '100%', textAlign: 'left', padding: 0, border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>Добавить на главный экран</span>
+            <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>ярлык приложения</span>
+          </div>
+        </button>
+      </div>
+      )}
+
       {isAdmin && (
       <div className="card">
         <Link to="/settings/room-editor" style={{ color: 'inherit', textDecoration: 'none' }}>

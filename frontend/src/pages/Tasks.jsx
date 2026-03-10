@@ -79,16 +79,27 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
         <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
         {loading ? <p className="text-muted task-detail-loading">Загрузка...</p> : (
           <ul className="subtask-list subtask-list-mini">
-            {subtasks.map((s) => (
+            {[...subtasks]
+              .sort((a, b) => (a.completed && !b.completed ? 1 : !a.completed && b.completed ? -1 : 0))
+              .map((s) => (
               <li key={s.id} className="subtask-item subtask-item-mini">
-                <button
-                  type="button"
-                  className={`task-circle task-circle-sm ${s.completed ? 'filled' : ''}`}
-                  onClick={() => toggleSubtask(s)}
+                <div
+                  className="subtask-circle-hit"
+                  onClick={(e) => { e.stopPropagation(); e.preventDefault(); toggleSubtask(s); }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSubtask(s); } }}
                   aria-label={s.completed ? 'Не выполнено' : 'Выполнено'}
                 >
-                  {s.completed && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
-                </button>
+                  <button
+                    type="button"
+                    className={`task-circle task-circle-sm ${s.completed ? 'filled' : ''}`}
+                    tabIndex={-1}
+                    aria-hidden
+                  >
+                    {s.completed && <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>}
+                  </button>
+                </div>
                 <span className={`subtask-title ${s.completed ? 'done' : ''}`}>{s.title}</span>
               </li>
             ))}
@@ -273,6 +284,12 @@ export default function Tasks() {
     }
   }, [showMatrix])
 
+  useEffect(() => {
+    if (!showMatrix || matrixCategories.length > 0) return
+    const cats = [...new Set(allTasks.map((t) => t.category).filter(Boolean))].sort()
+    if (cats.length > 0) setMatrixCategories(cats)
+  }, [showMatrix, allTasks, matrixCategories.length])
+
   function getOverdueByDate() {
     const today = todayKey()
     const byDate = {}
@@ -377,22 +394,22 @@ export default function Tasks() {
     if (e.key !== 'Enter') return
     e.preventDefault()
     const input = e.target
-    const start = input.selectionStart ?? input.value.length
-    const end = input.selectionEnd ?? input.value.length
-    const pos = Math.min(start, end)
+    const pos = input.selectionEnd ?? input.selectionStart ?? input.value.length
     const text = newSubtasks[i] ?? ''
     const before = text.slice(0, pos)
-    const after = text.slice(Math.max(pos, start, end))
+    const after = text.slice(pos)
     setNewSubtasks((prev) => {
       const n = [...prev]
       n[i] = before
       n.splice(i + 1, 0, after)
       return n
     })
-    setTimeout(() => {
-      const next = document.querySelector(`[data-subtask-idx="${i + 1}"]`)
-      if (next) next.focus()
-    }, 0)
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const next = document.querySelector(`[data-subtask-idx="${i + 1}"]`)
+        if (next) next.focus()
+      }, 50)
+    })
   }
 
   function setSubtaskAt(i, val) {
@@ -1224,21 +1241,19 @@ export default function Tasks() {
               <h3 className="modal-title" style={{ margin: 0 }}>Матрица задач</h3>
               <button type="button" className="modal-cancel" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>Закрыть</button>
             </div>
-            {matrixCategories.length > 0 && (
-              <div className="matrix-filter-row" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
-                <select
-                  value={matrixCategoryFilter}
-                  onChange={(e) => setMatrixCategoryFilter(e.target.value)}
-                  style={{ flex: 1, minWidth: 120 }}
-                >
-                  <option value="">Все</option>
-                  {matrixCategories.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-            )}
+            <div className="matrix-filter-row" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
+              <select
+                value={matrixCategoryFilter}
+                onChange={(e) => setMatrixCategoryFilter(e.target.value)}
+                style={{ flex: 1, minWidth: 120 }}
+              >
+                <option value="">Все</option>
+                {matrixCategories.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
             <div className="matrix-grid">
               <div className="matrix-quadrant">
                 <div className="matrix-quadrant-title">Срочно и важно</div>

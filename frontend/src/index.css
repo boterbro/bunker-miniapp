@@ -649,6 +649,23 @@ input, select {
   border-bottom: none;
 }
 .subtask-item-mini .subtask-title { font-size: 14px; }
+.subtask-circle-hit {
+  flex-shrink: 0;
+  padding: 10px;
+  margin: -10px 0 -10px -10px;
+  min-width: 38px;
+  min-height: 38px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: background 0.15s;
+}
+.subtask-circle-hit:hover { background: var(--bg-elevated); }
+.subtask-circle-hit:focus { outline: none; }
+.subtask-circle-hit:focus-visible { box-shadow: 0 0 0 2px var(--progress-fill); }
+.subtask-circle-hit .task-circle { margin: 0; pointer-events: none; }
 .task-circle-sm {
   width: 18px;
   height: 18px;
