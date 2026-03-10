@@ -36,15 +36,24 @@ function formatDeadline(deadline) {
 
 const todayKey = () => formatDateKey(new Date())
 
-function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
+function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categories, onTaskUpdate }) {
   const [subtasks, setSubtasks] = useState([])
   const [newTitle, setNewTitle] = useState('')
+  const [editCategory, setEditCategory] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!task) return
+    setEditCategory(task.category || '')
     getSubtasks(task.id).then((r) => { setSubtasks(r.subtasks || []); setLoading(false) }).catch(() => setLoading(false))
-  }, [task?.id])
+  }, [task?.id, task?.category])
+
+  useEffect(() => {
+    if (!task) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = prev }
+  }, [!!task])
 
   async function handleAddSubtask(e) {
     e.preventDefault()
@@ -63,6 +72,7 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
     try {
       await patchSubtask(task.id, sub.id, { completed: !sub.completed })
       setSubtasks((prev) => prev.map((s) => (s.id === sub.id ? { ...s, completed: !s.completed } : s)))
+      onRefresh?.()
     } catch (err) {
       alert(err.message)
     }
@@ -70,13 +80,37 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
 
   if (!task) return null
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="card island modal-content task-detail-modal task-detail-modal-mini" onClick={(e) => e.stopPropagation()}>
+    <div className="modal-overlay task-detail-overlay" onClick={onClose}>
+      <div className="card island modal-content task-detail-modal task-detail-modal-mini task-detail-modal-scroll" onClick={(e) => e.stopPropagation()}>
         <div className="task-detail-modal-head">
           <h3 className="modal-title">{task.title}</h3>
           <button type="button" className="task-detail-close" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
         <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
+        <div className="task-detail-category-row">
+          <label className="task-detail-category-label">Категория:</label>
+          <input
+            type="text"
+            list="task-detail-categories"
+            value={editCategory}
+            onChange={(e) => setEditCategory(e.target.value)}
+            onBlur={(e) => {
+              const v = (e.target.value || '').trim()
+              if (v !== (task.category || '')) {
+                setEditCategory(v)
+                updateTask(task.id, { category: v }).then(() => onTaskUpdate?.({ ...task, category: v })).catch((err) => alert(err.message))
+              }
+            }}
+            placeholder="—"
+            className="task-detail-category-input"
+          />
+          <datalist id="task-detail-categories">
+            {(categories || []).map((c) => (
+              <option key={c} value={c} />
+            ))}
+          </datalist>
+        </div>
+        <div className="task-detail-modal-body">
         {loading ? <p className="text-muted task-detail-loading">Загрузка...</p> : (
           <ul className="subtask-list subtask-list-mini">
             {[...subtasks]
@@ -105,6 +139,7 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh }) {
             ))}
           </ul>
         )}
+        </div>
         <form onSubmit={handleAddSubtask} className="add-subtask-row add-subtask-row-mini">
           <input
             type="text"
@@ -180,11 +215,84 @@ export default function Tasks() {
   const [dataFromCache, setDataFromCache] = useState(false)
   const calendarTouchStart = useRef({ x: 0, y: 0 })
   const calendarDragStarted = useRef(false)
+  const [taskIslandDragX, setTaskIslandDragX] = useState(0)
+  const [taskIslandSnapTarget, setTaskIslandSnapTarget] = useState(null)
+  const [taskIslandSwipeDir, setTaskIslandSwipeDir] = useState(null)
+  const taskIslandTouchStart = useRef(null)
+  const taskIslandDragStarted = useRef(false)
+  const taskIslandSnapDirectionRef = useRef(null)
+  const taskIslandViewportRef = useRef(null)
+  const [taskIslandPageWidth, setTaskIslandPageWidth] = useState(320)
+  const [tasksForSwipe, setTasksForSwipe] = useState({ prev: [], current: [], next: [] })
 
   const selectedDateObj = new Date(selectedDate + 'T12:00:00')
   const isToday = selectedDate === todayKey()
 
   useEffect(() => { loadTasks() }, [selectedDate])
+
+  const prevDateKey = (() => {
+    const d = new Date(selectedDate + 'T12:00:00')
+    d.setDate(d.getDate() - 1)
+    return formatDateKey(d)
+  })()
+  const nextDateKey = (() => {
+    const d = new Date(selectedDate + 'T12:00:00')
+    d.setDate(d.getDate() + 1)
+    return formatDateKey(d)
+  })()
+
+  useEffect(() => {
+    getTasks({ date_from: prevDateKey, date_to: nextDateKey })
+      .then((r) => {
+        const list = r.tasks || []
+        setTasksForSwipe({
+          prev: list.filter((t) => t.deadline === prevDateKey),
+          current: list.filter((t) => t.deadline === selectedDate),
+          next: list.filter((t) => t.deadline === nextDateKey),
+        })
+      })
+      .catch(() => setTasksForSwipe({ prev: [], current: [], next: [] }))
+  }, [selectedDate, prevDateKey, nextDateKey])
+
+  useEffect(() => {
+    const el = taskIslandViewportRef.current
+    if (!el) return
+    const update = () => setTaskIslandPageWidth(el.offsetWidth || 320)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (taskIslandSnapTarget === null) return
+    const t = setTimeout(() => {
+      if (taskIslandSnapDirectionRef.current === 'next') setSelectedDate(nextDateKey)
+      if (taskIslandSnapDirectionRef.current === 'prev') setSelectedDate(prevDateKey)
+      setTaskIslandSnapTarget(null)
+      taskIslandSnapDirectionRef.current = null
+    }, 260)
+    return () => clearTimeout(t)
+  }, [taskIslandSnapTarget, prevDateKey, nextDateKey])
+
+  useEffect(() => {
+    if (detailTask && tasks.length) {
+      const updated = tasks.find((t) => t.id === detailTask.id)
+      if (updated && (updated.subtasks_completed !== detailTask.subtasks_completed || updated.subtasks_total !== detailTask.subtasks_total || updated.category !== detailTask.category)) {
+        setDetailTask(updated)
+      }
+    }
+  }, [tasks])
+
+  useEffect(() => {
+    const sel = new Date(selectedDate + 'T12:00:00')
+    const cur = new Date()
+    cur.setMonth(cur.getMonth() + monthOffset)
+    if (sel.getMonth() !== cur.getMonth() || sel.getFullYear() !== cur.getFullYear()) {
+      const diff = (sel.getFullYear() - cur.getFullYear()) * 12 + (sel.getMonth() - cur.getMonth())
+      setMonthOffset((o) => o + diff)
+    }
+  }, [selectedDate])
   useEffect(() => {
     loadStats()
     loadMonthTasks()
@@ -395,7 +503,7 @@ export default function Tasks() {
     e.preventDefault()
     const input = e.target
     const pos = input.selectionEnd ?? input.selectionStart ?? input.value.length
-    const text = newSubtasks[i] ?? ''
+    const text = (input && input.value) ?? newSubtasks[i] ?? ''
     const before = text.slice(0, pos)
     const after = text.slice(pos)
     setNewSubtasks((prev) => {
@@ -861,69 +969,136 @@ export default function Tasks() {
         )}
       </div>
 
-      <div className="card island">
-        {tasks.length === 0 ? (
-          <>
-            <div className="empty-icon">☠️</div>
-            <div className="text-muted empty-text">На сегодня задач нет</div>
-          </>
-        ) : (
-          <ul className="task-list">
-            {[...tasks]
-              .sort((a, b) => {
-                if (a.status === 'completed' && b.status !== 'completed') return 1
-                if (a.status !== 'completed' && b.status === 'completed') return -1
-                return 0
-              })
-              .map((t, i) => (
-              <li
-                key={t.id}
-                className="task-item"
-                onClick={() => setDetailTask(t)}
-              >
-                <div
-                  className="task-circle-hit"
-                  onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleToggleComplete(t); } }}
-                  aria-label={t.status === 'completed' ? 'Вернуть в активные' : 'Отметить выполненной'}
-                >
-                  <button
-                    type="button"
-                    className={`task-circle ${t.status === 'completed' ? 'filled' : ''}`}
-                    tabIndex={-1}
-                    aria-hidden
-                  >
-                    {t.status === 'completed' && (
-                      <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                    )}
-                  </button>
+      <div
+        className="card island task-island-swipe"
+        onTouchStart={(e) => {
+          const t = e.changedTouches[0]
+          if (t) {
+            taskIslandTouchStart.current = { x: t.clientX, y: t.clientY }
+            taskIslandDragStarted.current = false
+            setTaskIslandDragX(0)
+          }
+        }}
+        onTouchMove={(e) => {
+          const t = e.changedTouches[0]
+          if (!t || !taskIslandTouchStart.current) return
+          const dx = t.clientX - taskIslandTouchStart.current.x
+          const dy = t.clientY - taskIslandTouchStart.current.y
+          if (!taskIslandDragStarted.current) {
+            if (Math.abs(dx) > 12 || Math.abs(dy) > 12) taskIslandDragStarted.current = Math.abs(dx) > Math.abs(dy)
+          }
+          if (taskIslandDragStarted.current) {
+            const w = taskIslandViewportRef.current?.offsetWidth ?? 320
+            setTaskIslandDragX(Math.max(-w, Math.min(w, dx)))
+          }
+        }}
+        onTouchEnd={(e) => {
+          const t = e.changedTouches[0]
+          if (!t || !taskIslandTouchStart.current) return
+          const dx = t.clientX - taskIslandTouchStart.current.x
+          const minSwipe = 60
+          const baseX = -taskIslandPageWidth
+          if (taskIslandDragStarted.current && dx < -minSwipe) {
+            taskIslandSnapDirectionRef.current = 'next'
+            setTaskIslandSnapTarget(-2 * taskIslandPageWidth)
+            setTaskIslandSwipeDir('left')
+            setTimeout(() => setTaskIslandSwipeDir(null), 260)
+          } else if (taskIslandDragStarted.current && dx > minSwipe) {
+            taskIslandSnapDirectionRef.current = 'prev'
+            setTaskIslandSnapTarget(0)
+            setTaskIslandSwipeDir('right')
+            setTimeout(() => setTaskIslandSwipeDir(null), 260)
+          } else {
+            setTaskIslandSnapTarget(baseX)
+          }
+          setTaskIslandDragX(0)
+          taskIslandTouchStart.current = null
+        }}
+      >
+        <div className="task-island-viewport" ref={taskIslandViewportRef}>
+          <div
+            className={`task-island-strip${taskIslandSnapTarget !== null ? ' task-island-strip-snap' : ''}`}
+            style={{
+              transform: `translateX(${taskIslandSnapTarget !== null ? taskIslandSnapTarget : -taskIslandPageWidth + taskIslandDragX}px)`,
+            }}
+          >
+            {[prevDateKey, selectedDate, nextDateKey].map((dateKey, pageIdx) => {
+              const pageTasks = pageIdx === 0 ? tasksForSwipe.prev : pageIdx === 1 ? tasks : tasksForSwipe.next
+              const isEmpty = pageTasks.length === 0
+              const d = new Date(dateKey + 'T12:00:00')
+              const isPageToday = dateKey === todayKey()
+              return (
+                <div key={dateKey} className="task-island-page">
+                  <div className={`task-island-page-header${taskIslandSwipeDir === 'left' && pageIdx === 2 ? ' task-island-swipe-in' : ''}${taskIslandSwipeDir === 'right' && pageIdx === 0 ? ' task-island-swipe-in' : ''}`}>
+                    {formatDisplayDate(d, isPageToday)}
+                  </div>
+                  {isEmpty ? (
+                    <>
+                      <div className="empty-icon">☠️</div>
+                      <div className="text-muted empty-text">На {isPageToday ? 'сегодня' : 'этот день'} задач нет</div>
+                    </>
+                  ) : (
+                    <ul className="task-list">
+                      {[...pageTasks]
+                        .sort((a, b) => {
+                          if (a.status === 'completed' && b.status !== 'completed') return 1
+                          if (a.status !== 'completed' && b.status === 'completed') return -1
+                          return 0
+                        })
+                        .map((t) => (
+                        <li
+                          key={t.id}
+                          className="task-item"
+                          onClick={() => setDetailTask(t)}
+                        >
+                          <div
+                            className="task-circle-hit"
+                            onClick={(e) => { e.stopPropagation(); handleToggleComplete(t); }}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); handleToggleComplete(t); } }}
+                            aria-label={t.status === 'completed' ? 'Вернуть в активные' : 'Отметить выполненной'}
+                          >
+                            <button
+                              type="button"
+                              className={`task-circle ${t.status === 'completed' ? 'filled' : ''}`}
+                              tabIndex={-1}
+                              aria-hidden
+                            >
+                              {t.status === 'completed' && (
+                                <svg viewBox="0 0 12 12" aria-hidden><path d="M2 6l3 3 5-6" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                              )}
+                            </button>
+                          </div>
+                          <div className="task-content">
+                            <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
+                            <span className="task-deadline">
+                              {formatDeadline(t.deadline)}
+                              {(t.subtasks_total ?? 0) > 0 && (
+                                <span className="task-subtask-count" title="Подзадачи"> ({t.subtasks_completed ?? 0}/{t.subtasks_total})</span>
+                              )}
+                            </span>
+                            {t.category && <span className="task-category">{t.category}</span>}
+                          </div>
+                          <div className="task-item-right">
+                            <button
+                              type="button"
+                              className="task-delete-btn"
+                              onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
+                              aria-label="Удалить"
+                            >
+                              <svg className="task-delete-icon" viewBox="0 0 14 14" aria-hidden><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
+                            </button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-                <div className="task-content">
-                  <span className={t.status === 'completed' ? 'task-title-done' : 'task-title'}>{t.title}</span>
-                  <span className="task-deadline">
-                    {formatDeadline(t.deadline)}
-                    {(t.subtasks_total ?? 0) > 0 && (
-                      <span className="task-subtask-count" title="Подзадачи"> ({t.subtasks_completed ?? 0}/{t.subtasks_total})</span>
-                    )}
-                  </span>
-                  {t.category && <span className="task-category">{t.category}</span>}
-                </div>
-                <div className="task-item-right">
-                  <button
-                    type="button"
-                    className="task-delete-btn"
-                    onClick={(e) => { e.stopPropagation(); setTaskToDeleteForConfirm(t) }}
-                    aria-label="Удалить"
-                  >
-                    <svg className="task-delete-icon" viewBox="0 0 14 14" aria-hidden><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none"/></svg>
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              )
+            })}
+          </div>
+        </div>
       </div>
 
       <div className="add-task-wrap">
@@ -1231,6 +1406,8 @@ export default function Tasks() {
           onComplete={handleMarkCompleteAndClose}
           onDelete={handleDelete}
           onRefresh={refresh}
+          categories={[...new Set([detailTask?.category, ...categorySuggestions].filter(Boolean))].sort()}
+          onTaskUpdate={(updated) => setDetailTask(updated)}
         />
       )}
 

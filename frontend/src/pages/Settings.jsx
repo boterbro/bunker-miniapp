@@ -123,20 +123,29 @@ export default function Settings() {
         </Link>
       </div>
 
-      {typeof window !== 'undefined' && window.Telegram?.WebApp?.addToHomeScreen && (
-      <div className="card">
-        <button
-          type="button"
-          onClick={() => window.Telegram?.WebApp?.addToHomeScreen?.()}
-          style={{ width: '100%', textAlign: 'left', padding: 0, border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Добавить на главный экран</span>
-            <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>ярлык приложения</span>
+      {(() => {
+        const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : null
+        const supportsHomeScreen = tg?.isVersionAtLeast?.('8.0')
+        if (!supportsHomeScreen) return null
+        return (
+          <div className="card">
+            <button
+              type="button"
+              onClick={() => {
+                const tg = window.Telegram?.WebApp
+                if (tg?.addToHomeScreen) tg.addToHomeScreen()
+                else if (tg?.showPopup) tg.showPopup({ title: 'Ярлык', message: 'Нажмите ⋮ в правом верхнем углу и выберите «Добавить на главный экран»' })
+              }}
+              style={{ width: '100%', textAlign: 'left', padding: 0, border: 'none', background: 'none', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span>Добавить на главный экран</span>
+                <span style={{ color: 'var(--text-muted)', fontSize: 14 }}>ярлык приложения</span>
+              </div>
+            </button>
           </div>
-        </button>
-      </div>
-      )}
+        )
+      })()}
 
       {isAdmin && (
       <div className="card">

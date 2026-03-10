@@ -207,12 +207,16 @@ export function getSubtasks(taskId) {
   return api(`/api/tasks/${taskId}/subtasks`)
 }
 
-export function addSubtask(taskId, title) {
-  return api(`/api/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify({ title }) })
+export async function addSubtask(taskId, title) {
+  const data = await api(`/api/tasks/${taskId}/subtasks`, { method: 'POST', body: JSON.stringify({ title }) })
+  await refreshTasksCache()
+  return data
 }
 
-export function patchSubtask(taskId, subtaskId, patch) {
-  return api(`/api/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PATCH', body: JSON.stringify(patch) })
+export async function patchSubtask(taskId, subtaskId, patch) {
+  const data = await api(`/api/tasks/${taskId}/subtasks/${subtaskId}`, { method: 'PATCH', body: JSON.stringify(patch) })
+  await refreshTasksCache()
+  return data
 }
 
 export async function getProfile() {
