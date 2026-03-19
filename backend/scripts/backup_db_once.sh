@@ -7,7 +7,16 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."  # backend/
 
-DB_PATH="$(python -c "import config; print(config.DB_PATH)")"
+PYTHON_BIN="$(command -v python3 || true)"
+if [ -z "${PYTHON_BIN}" ]; then
+  PYTHON_BIN="$(command -v python || true)"
+fi
+if [ -z "${PYTHON_BIN}" ]; then
+  echo "[backup_db_once] Error: neither python3 nor python found in PATH"
+  exit 1
+fi
+
+DB_PATH="$("${PYTHON_BIN}" -c "import config; print(config.DB_PATH)")"
 
 STAMP="$(date +%F_%H-%M-%S)"
 BACKUP_PATH="${DB_PATH}.bak_${STAMP}"
