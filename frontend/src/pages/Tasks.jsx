@@ -1522,11 +1522,18 @@ export default function Tasks() {
       {showMatrix && (
         <div className="matrix-modal-overlay" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>
           <div className="matrix-modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-              <h3 className="modal-title" style={{ margin: 0 }}>Матрица задач</h3>
-              <button type="button" className="modal-cancel" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>Закрыть</button>
+            <div style={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', padding: '10px 16px 0' }}>
+              <button
+                type="button"
+                className="modal-cancel"
+                onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}
+                aria-label="Назад"
+                style={{ padding: '6px 10px' }}
+              >
+                ‹
+              </button>
             </div>
-            <div className="matrix-filter-row" style={{ padding: '14px 16px 0', display: 'flex', justifyContent: 'center' }}>
+            <div className="matrix-filter-row" style={{ padding: '8px 16px 0', display: 'flex', justifyContent: 'center' }}>
               <div style={{ width: '100%', maxWidth: 360, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
                 <select
