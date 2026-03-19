@@ -129,7 +129,7 @@ def update_task(task_id: int, body: UpdateTaskBody, user_id: int = Depends(get_u
 
 @router.post("/{task_id}/complete")
 def complete_task(task_id: int, user_id: int = Depends(get_user_id)):
-    """Отметить задачу выполненной (+10 монет). При полном дне — +5 монет один раз за этот день (day_completed, daily_bonus_awarded); повторно за тот же день не начисляется."""
+    """Отметить задачу выполненной (+15 монет). При полном дне — +5 монет один раз за этот день (day_completed, daily_bonus_awarded); повторно за тот же день не начисляется."""
     day_completed, daily_bonus_awarded = db.complete_task(user_id, task_id)
     return {"ok": True, "day_completed": day_completed, "daily_bonus_awarded": daily_bonus_awarded}
 

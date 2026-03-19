@@ -39,14 +39,16 @@ const todayKey = () => formatDateKey(new Date())
 function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categories, onTaskUpdate }) {
   const [subtasks, setSubtasks] = useState([])
   const [newTitle, setNewTitle] = useState('')
+  const [editTitle, setEditTitle] = useState('')
   const [editCategory, setEditCategory] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!task) return
+    setEditTitle(task.title || '')
     setEditCategory(task.category || '')
     getSubtasks(task.id).then((r) => { setSubtasks(r.subtasks || []); setLoading(false) }).catch(() => setLoading(false))
-  }, [task?.id, task?.category])
+  }, [task?.id, task?.category, task?.title])
 
   useEffect(() => {
     if (!task) return
@@ -83,7 +85,26 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categ
     <div className="modal-overlay task-detail-overlay" onClick={onClose}>
       <div className="card island modal-content task-detail-modal task-detail-modal-mini task-detail-modal-scroll" onClick={(e) => e.stopPropagation()}>
         <div className="task-detail-modal-head">
-          <h3 className="modal-title">{task.title}</h3>
+          <input
+            type="text"
+            className="task-detail-title-input"
+            value={editTitle}
+            onChange={(e) => setEditTitle(e.target.value)}
+            onBlur={(e) => {
+              const v = (e.target.value || '').trim()
+              const prev = (task.title || '').trim()
+              if (!v) {
+                setEditTitle(task.title || '')
+                return
+              }
+              if (v !== prev) {
+                updateTask(task.id, { title: v })
+                  .then(() => onTaskUpdate?.({ ...task, title: v }))
+                  .catch((err) => alert(err.message))
+              }
+            }}
+            aria-label="Название задачи"
+          />
           <button type="button" className="task-detail-close" onClick={onClose} aria-label="Закрыть">✕</button>
         </div>
         <p className="task-detail-deadline">Срок: {formatDeadline(task.deadline)}</p>
@@ -149,11 +170,9 @@ function TaskDetailModal({ task, onClose, onComplete, onDelete, onRefresh, categ
           </datalist>
         </div>
         <div className="task-detail-actions">
-          {task.status === 'active' && (
-            <button type="button" className="modal-submit" onClick={() => { onComplete(task.id); onClose(); }}>
-              Выполнена
-            </button>
-          )}
+          <button type="button" className="modal-submit" onClick={onClose}>
+            Готово
+          </button>
           <button type="button" className="modal-cancel" onClick={() => { if (confirm('Удалить задачу?')) { onDelete(task.id); onClose(); onRefresh(); } }}>
             Удалить
           </button>
@@ -241,6 +260,27 @@ export default function Tasks() {
   })()
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+
+    const rangeCacheKey = `tasks_range_${prevDateKey}_${nextDateKey}`
+    storage.getItem(rangeCacheKey).then((raw) => {
+      if (cancelled || !raw) return
+      try {
+        const parsed = JSON.parse(raw)
+        const list = parsed.tasks || []
+        const current = list.filter((t) => t.deadline === selectedDate)
+        setTasks(current)
+        setTasksForSwipe({
+          prev: list.filter((t) => t.deadline === prevDateKey),
+          current,
+          next: list.filter((t) => t.deadline === nextDateKey),
+        })
+        setDataFromCache(true)
+        setLoading(false)
+      } catch {}
+    })
+
     getTasks({ date_from: prevDateKey, date_to: nextDateKey })
       .then((r) => {
         const list = r.tasks || []
@@ -251,9 +291,17 @@ export default function Tasks() {
           current,
           next: list.filter((t) => t.deadline === nextDateKey),
         })
+        setDataFromCache(!!r.fromCache)
       })
-      .catch(() => { setTasks([]); setTasksForSwipe({ prev: [], current: [], next: [] }) })
-      .finally(() => setLoading(false))
+      .catch(() => {
+        setTasks([])
+        setTasksForSwipe({ prev: [], current: [], next: [] })
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => { cancelled = true }
   }, [selectedDate, prevDateKey, nextDateKey])
 
   useEffect(() => {
@@ -349,6 +397,18 @@ export default function Tasks() {
     const last = new Date(y, m + 1, 0)
     const from = formatDateKey(first)
     const to = formatDateKey(last)
+    const statsCacheKey = `tasks_stats_${from}_${to}`
+
+    // Сначала показываем кэш, чтобы интерфейс был быстрее.
+    try {
+      const raw = await storage.getItem(statsCacheKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        setStats(parsed.stats || {})
+        setDataFromCache(true)
+      }
+    } catch {}
+
     try {
       const res = await getTasksStats(from, to)
       setStats(res.stats || {})
@@ -366,6 +426,18 @@ export default function Tasks() {
     const last = new Date(y, m + 1, 0)
     const from = formatDateKey(first)
     const to = formatDateKey(last)
+
+    const rangeCacheKey = `tasks_range_${from}_${to}`
+    // Сначала показываем кэш, чтобы календарь и счётчики считались быстрее.
+    try {
+      const raw = await storage.getItem(rangeCacheKey)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        setMonthTasks(parsed.tasks || [])
+        setDataFromCache(true)
+      }
+    } catch {}
+
     try {
       const res = await getTasks({ date_from: from, date_to: to })
       setMonthTasks(res.tasks || [])
@@ -399,9 +471,13 @@ export default function Tasks() {
     storage.getItem('category_removed').then((raw) => {
       try {
         const arr = raw ? JSON.parse(raw) : []
-        setRemovedCategories(Array.isArray(arr) ? arr : [])
+        setRemovedCategories((prev) => {
+          const base = Array.isArray(arr) ? arr : []
+          return Array.from(new Set([...(prev || []), ...base]))
+        })
       } catch {
-        setRemovedCategories([])
+        // Не перезатираем уже изменённые пользователем значения
+        setRemovedCategories((prev) => prev || [])
       }
     })
   }, [])
@@ -597,6 +673,10 @@ export default function Tasks() {
 
   const dayStats = stats[selectedDate] || { total: 0, completed: 0 }
   const progressPct = dayStats.total ? Math.round((dayStats.completed / dayStats.total) * 100) : 0
+  const selectedDayObj = new Date(selectedDate + 'T00:00:00')
+  const todayDayObj = new Date(todayKey() + 'T00:00:00')
+  const isPastDay = selectedDayObj < todayDayObj
+  const isAllDone = dayStats.total > 0 && dayStats.completed === dayStats.total
 
   const allForCategories = [...tasks, ...monthTasks, ...allTasks]
   const categorySuggestions = Array.from(
@@ -969,7 +1049,7 @@ export default function Tasks() {
           <div className="progress-island-content">
             <div className="progress-row">
               <span className="progress-label">Выполнено задач</span>
-              <strong className="progress-value">{dayStats.completed} из {dayStats.total}</strong>
+              <strong className={`progress-value${isPastDay && isAllDone ? ' progress-value-done-all' : ''}`}>{dayStats.completed} из {dayStats.total}</strong>
             </div>
           </div>
         </div>
@@ -1013,6 +1093,8 @@ export default function Tasks() {
             if (Math.abs(dx) > 12 || Math.abs(dy) > 12) taskIslandDragStarted.current = Math.abs(dx) > Math.abs(dy)
           }
           if (taskIslandDragStarted.current) {
+            e.preventDefault()
+            e.stopPropagation()
             const w = taskIslandViewportRef.current?.offsetWidth ?? 320
             setTaskIslandDragX(Math.max(-w, Math.min(w, dx)))
           }
@@ -1438,24 +1520,26 @@ export default function Tasks() {
       )}
 
       {showMatrix && (
-        <div className="modal-overlay matrix-modal-overlay" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>
-          <div className="card island matrix-modal-content" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <div className="matrix-modal-overlay" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>
+          <div className="matrix-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
               <h3 className="modal-title" style={{ margin: 0 }}>Матрица задач</h3>
               <button type="button" className="modal-cancel" onClick={() => { setShowMatrix(false); setMatrixCategoryFilter(''); }}>Закрыть</button>
             </div>
-            <div className="matrix-filter-row" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
-              <select
-                value={matrixCategoryFilter}
-                onChange={(e) => setMatrixCategoryFilter(e.target.value)}
-                style={{ flex: 1, minWidth: 120 }}
-              >
-                <option value="">Все</option>
-                {matrixCategories.map((c) => (
-                  <option key={c} value={c}>{c}</option>
-                ))}
-              </select>
+            <div className="matrix-filter-row" style={{ padding: '14px 16px 0', display: 'flex', justifyContent: 'center' }}>
+              <div style={{ width: '100%', maxWidth: 360, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <label style={{ fontSize: 12, color: 'var(--text-muted)' }}>Категория:</label>
+                <select
+                  value={matrixCategoryFilter}
+                  onChange={(e) => setMatrixCategoryFilter(e.target.value)}
+                  style={{ flex: 1, minWidth: 160 }}
+                >
+                  <option value="">Все</option>
+                  {matrixCategories.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
             </div>
             <div className="matrix-grid">
               <div className="matrix-quadrant">

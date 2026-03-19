@@ -20,14 +20,51 @@ if (import.meta.env.PROD && API_BASE.startsWith('http://localhost')) {
 }
 
 function getInitData() {
-  if (typeof window !== 'undefined' && window.Telegram?.WebApp?.initData) {
-    return window.Telegram.WebApp.initData
+  if (typeof window === 'undefined') return ''
+  return window.Telegram?.WebApp?.initData ? window.Telegram.WebApp.initData : ''
+}
+
+let initDataCache = null
+let initDataWaitPromise = null
+
+async function ensureInitData() {
+  if (initDataCache) return initDataCache
+  const direct = getInitData()
+  if (direct) {
+    initDataCache = direct
+    return direct
   }
-  return ''
+  if (initDataWaitPromise) return initDataWaitPromise
+
+  initDataWaitPromise = new Promise((resolve) => {
+    const startedAt = Date.now()
+    const tick = () => {
+      const v = getInitData()
+      if (v) {
+        initDataCache = v
+        initDataWaitPromise = null
+        resolve(v)
+        return
+      }
+      if (Date.now() - startedAt > 3000) {
+        initDataWaitPromise = null
+        resolve('')
+        return
+      }
+      setTimeout(tick, 100)
+    }
+    tick()
+  })
+
+  const v = await initDataWaitPromise
+  if (!v) {
+    throw new Error('Нет данных Telegram initData. Откройте Mini App именно из Telegram (не из обычного браузера) и подождите загрузку. Если проблема повторяется — попробуйте перезапустить Mini App.')
+  }
+  return v
 }
 
 export async function api(path, options = {}) {
-  const initData = getInitData()
+  const initData = await ensureInitData()
   let res
   try {
     res = await fetch(`${API_BASE}${path}`, {

@@ -624,7 +624,7 @@ class Database:
         return { (r[0] or "")[:10]: r[1] for r in rows if r[0] }
 
     def complete_task(self, user_id: int, task_id: int) -> tuple[bool, bool]:
-        """Отметить задачу выполненной (+10 монет). При полном дне — +5 монет один раз за дату deadline; возвращает (day_completed, daily_bonus_awarded)."""
+        """Отметить задачу выполненной (+15 монет). При полном дне — +5 монет один раз за дату deadline; возвращает (day_completed, daily_bonus_awarded)."""
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         cursor.execute(
@@ -649,7 +649,7 @@ class Database:
                 ('completed', task_id, user_id),
             )
         if add_coins:
-            cursor.execute('UPDATE players SET coins = coins + 10 WHERE user_id = ?', (user_id,))
+            cursor.execute('UPDATE players SET coins = coins + 15 WHERE user_id = ?', (user_id,))
         day_completed = False
         daily_bonus_awarded = False
         if deadline:
